@@ -30,7 +30,8 @@ public class TestFoPdf {
      * @param args
      */
     public static void main(String[] args) {
-        String foFileName = "/Users/kamb/workspace/oa_dashboard_test_data/SOCAT/xtra/316420210617_/316420210617/oap_metadata_316420210617_fo.xml";
+        String foFileName = "/Users/kamb/workspace/socat.PMEL/UploadDashboard/77FS2022_fo.xml";
+//        String foFileName = "/Users/kamb/workspace/oa_dashboard_test_data/SOCAT/xtra/316420210617_/316420210617/oap_metadata_316420210617_fo.xml";
         File foFile = new File(foFileName);
         String pdfFileName = foFileName.substring(0, foFileName.lastIndexOf('.'))+".pdf";
         File pdfFile = new File(pdfFileName);

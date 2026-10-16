@@ -36,6 +36,9 @@ public class OmePdfGenerator implements PdfGenerator {
     private FopFactory fopFactory;
     private TransformerFactory transFactory;
 
+    public OmePdfGenerator() {
+    	// because you shouldn't need all that stuff.
+    }
     /**
      * Converts OME XML documents provided by the given metadata file handler to a human-friendly PDF format.  Uses the
      * "omexml.xsl" stylesheet file, along with any other required resource files, in the given resources directory to
@@ -161,6 +164,80 @@ public class OmePdfGenerator implements PdfGenerator {
         if ( cruiseHandler != null ) {
             cruiseHandler.addAddlDocTitleToDataset(upperExpo, mdata);
         }
+    }
+    
+    public void createPdf(String expocode, File omeXmlFile, File outputPdfFile, File xslFile) 
+    	throws IOException 
+    {
+        String upperExpo = expocode.toUpperCase();
+        File xmlFile = omeXmlFile;
+        File pdfFile = outputPdfFile;
+        try ( BufferedOutputStream pdfOut = new BufferedOutputStream(new FileOutputStream(pdfFile)); ) {
+            // Get the Fop for converting XSL-FORMAT into PDF to be written to the PDF output stream
+            System.out.println("Creating PDF for " + xmlFile +" : " + pdfFile);
+            FOUserAgent foUserAgent;
+            try {
+                fopFactory = FopFactory.newInstance(xslFile.getParentFile().toURI());
+            } catch ( Throwable ex ) {
+                throw new IOException("Unable to create the FopFactory: " + ex.getMessage());
+            }
+            try {
+                foUserAgent = fopFactory.newFOUserAgent();
+                foUserAgent.setTitle(upperExpo + " SOCAT Metadata");
+            } catch ( Throwable ex ) {
+                throw new IOException("Unable to create the FOUserAgent: " + ex.getMessage());
+            }
+            Fop fop;
+            try {
+                fop = foUserAgent.newFop(MimeConstants.MIME_PDF, pdfOut);
+            } catch ( Throwable ex ) {
+                throw new IOException("Unable to create the Fop: " + ex.getMessage());
+            }
+            // Get the Transformer to convert the PI_OME.xml to XSL-FORMAT using the omefo.xsl stylesheet
+            StreamSource src = new StreamSource(xmlFile);
+            Transformer transformer;
+            try {        
+                if ( !xslFile.canRead() )
+                    throw new IllegalArgumentException("Cannot read XSL file: " + xslFile.getPath());
+                try {
+                    transFactory = TransformerFactory.newInstance();
+                } catch ( Throwable ex ) {
+                    throw new IOException("Unable to create the TransformerFactory: " + ex.getMessage());
+                }
+                transformer = transFactory.newTransformer(new StreamSource(xslFile));
+//                JWhich.which(transformer.getClass().getName());
+            } catch ( Throwable ex ) {
+                throw new IOException("Unable to create the Tranformer: " + ex.getMessage());
+            }
+            transformer.setParameter("versionParam", "2.0");
+            // Create the Transformer output to go to the Fop input
+            SAXResult res;
+            try {
+                res = new SAXResult(fop.getDefaultHandler());
+            } catch ( Throwable ex ) {
+                throw new IOException("Unable to get the default fop handler: " + ex.getMessage());
+            }
+            // Perform the transform, which then triggers the Fop to generate the PDF
+            try {
+                /*
+                boolean dumpFo = false;  // XXX Debugging
+                if ( dumpFo ) {
+                    dumpMoFo(xmlFile, xsltFile);
+                }
+                */
+                transformer.transform(src, res);
+            } catch ( Throwable ex ) {
+//                dumpMoFo(xmlFile, xsltFile);
+                throw new IOException("Unable to to transform: " + ex.getMessage(), ex);
+            }
+        } catch ( Exception ex ) {
+            System.out.println(xmlFile + ":"+ex);
+//            if ( xmlFile.exists()) {
+//                xmlFile.delete();
+//            }
+            throw new IOException("Cannot create a new PDF for the PI-provided OME: " + ex.getMessage());
+        }
+    	
     }
 
 }

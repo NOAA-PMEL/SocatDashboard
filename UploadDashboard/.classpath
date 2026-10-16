@@ -1,13 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <classpath>
-	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry excluding="gov/noaa/pmel/dashboard/metadata/OadsSocatUtilsCopy.java|gov/noaa/pmel/dashboard/metadata/OmeSuggest.java|gov/noaa/pmel/dashboard/metadata/OadsSuggest.java" kind="src" path="src/main/java"/>
+	<classpathentry kind="con" path="org.eclipse.jst.j2ee.internal.web.container"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/SOCAT-webapp-libs"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.junit.JUNIT_CONTAINER/4"/>
-	<classpathentry kind="src" path="src/main/java"/>
-	<classpathentry kind="src" path="src/test/java"/>
+	<classpathentry kind="con" path="com.gwtplugins.gwt.eclipse.core.GWT_CONTAINER"/>
+	<classpathentry kind="src" output="test-classes" path="src/test/java"/>
+	<classpathentry kind="src" path="resources"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/SOCAT-OmeMetadata"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/SOCAT-SocatMetadata"/>
-	<classpathentry kind="con" path="com.gwtplugins.gwt.eclipse.core.GWT_CONTAINER/gwt.2.8.2"/>
 	<classpathentry kind="lib" path="war/WEB-INF/lib/mysql-connector-j-8.0.32.jar"/>
-	<classpathentry kind="output" path="src/main/webapp/WEB-INF/classes"/>
+	<classpathentry kind="lib" path="src/test/lib/flying-saucer-pdf-9.10.2.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/jsoup-1.18.1.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/openpdf-2.0.3.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/flying-saucer-core-9.10.2.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/html2pdf-6.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/kernel-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/layout-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/pdfa-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/styled-xml-parser-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/commons-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/io-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/svg-9.0.0.jar"/>
+	<classpathentry kind="lib" path="src/test/lib/itext/forms-9.0.0.jar"/>
+	<classpathentry kind="con" path="org.eclipse.jst.j2ee.internal.module.container"/>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.launching.macosx.MacOSXType/Eclipse Temurin 8 [1.8.0_382]"/>
+	<classpathentry kind="output" path="war/WEB-INF/classes"/>
 </classpath>

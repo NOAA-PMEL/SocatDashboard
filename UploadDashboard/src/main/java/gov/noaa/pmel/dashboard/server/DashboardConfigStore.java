@@ -150,6 +150,8 @@ public class DashboardConfigStore {
     private WatchService watcher;
     private boolean needToRestart;
     private Logger itsLogger;
+    
+    private File appContentDir;
 
     /**
      * Creates a data store initialized from the contents of the standard configuration file.  See the contents of
@@ -199,6 +201,8 @@ public class DashboardConfigStore {
                 throw new IOException("Unable to obtain the upload dashboard server name");
         }
         String appContentDirPath = baseDir + "content" + File.separator + serverAppName + File.separator;
+        appContentDir = new File(appContentDirPath);
+        
         String appConfigDirPath = appContentDirPath + "config" + File.separator;
         File appConfigDir = new File(appConfigDirPath);
         if ( !appConfigDir.exists() || !appConfigDir.isDirectory() || !appConfigDir.canRead() ) {
@@ -892,6 +896,13 @@ public class DashboardConfigStore {
         return datasetSubmitter;
     }
 
+    /**
+     * @return the content dir for the app
+     */
+    public File getAppContentDir() {
+    	return appContentDir;
+    }
+    
     /**
      * @return the files bundler for archiving datasets
      */

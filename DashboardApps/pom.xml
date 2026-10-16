@@ -14,7 +14,7 @@
 
     <groupId>gov.noaa.pmel.dashboard</groupId>
     <artifactId>DashboardApps</artifactId>
-    <version>7.0.0</version>
+    <version>7.0.2</version>
     <packaging>jar</packaging>
 
     <name>DashboardApps</name>
@@ -34,13 +34,13 @@
         <dependency>
             <groupId>uk.ac.uea.socat</groupId>
             <artifactId>omemetadata</artifactId>
-            <version>7.0.0</version>
+            <version>7.0.2</version>
             <type>jar</type>
         </dependency>
         <dependency>
             <groupId>gov.noaa.pmel.dashboard</groupId>
             <artifactId>UploadDashboard</artifactId>
-            <version>7.0.0</version>
+            <version>7.0.2</version>
             <type>jar</type>
         </dependency>
         <dependency>

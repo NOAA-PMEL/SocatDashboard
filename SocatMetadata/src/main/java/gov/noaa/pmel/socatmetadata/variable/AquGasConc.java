@@ -26,6 +26,8 @@ public class AquGasConc extends GasConc implements Cloneable, Serializable {
      * Create using values in the given variable. If a DataVar is given, all DataVar fields are copied.
      * If a GasConc is given, all GasConc fields are copied. If an AquGasConc is given, all AquGasConc fields are
      * copied.
+     * 
+     * XXX So I can pass in a BioDataVar and create an AquGasConc var???
      */
     public AquGasConc(Variable var) {
         super(var);

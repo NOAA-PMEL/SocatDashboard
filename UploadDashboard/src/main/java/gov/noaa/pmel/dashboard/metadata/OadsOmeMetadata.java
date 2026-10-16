@@ -19,7 +19,6 @@ import gov.noaa.ncei.oads.xml.v_a0_2_2s.OadsMetadataDocumentType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.PersonNameType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.PersonType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.PlatformType;
-import gov.noaa.ncei.oads.xml.v_a0_2_2s.TypedIdentifierType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.TypedStringType;
 import gov.noaa.pmel.dashboard.server.DashboardServerUtils;
 import gov.noaa.pmel.dashboard.shared.DashboardDataset;
@@ -107,7 +106,7 @@ public class OadsOmeMetadata implements OmeMetadataInterface {
                 _datasetDOI = _oads.getDatasetDOI();
                 _datasetId = stdId;
                 _datasetName = nonNullString(_getDatasetName());
-                _platform = _getPlatform();
+                _platform = _getPlatform(_datasetId);
             } catch ( IllegalArgumentException ex ) {
                 throw new IllegalArgumentException("Invalid metadata in file " +
                         mdataFile.getName() + " for dataset " + datasetId + ": " +
@@ -161,7 +160,15 @@ public class OadsOmeMetadata implements OmeMetadataInterface {
     private String _getExpocode(String datasetId) {
         List<String> expocodes = _oads.getExpocodes();
         if ( expocodes == null || expocodes.isEmpty()) {
-            throw new IllegalArgumentException("No expocode found in metadata file.");
+            System.err.println("No expocode found in metadata document.  Trying CruiseIDs");
+            List<TypedStringType>cruiseIds = _oads.getCruiseIds();
+            if ( cruiseIds == null || cruiseIds.isEmpty()) 
+                throw new IllegalArgumentException("No expocode or cruise ID found in metadata file.");
+            if ( expocodes == null )
+            	expocodes = new ArrayList<String>();
+            for ( TypedStringType cruise : cruiseIds ) {
+            	expocodes.add(cruise.getValue());
+            }
         }
         if ( expocodes.size() > 1 ) {
             System.err.println("Multiple ("+expocodes.size()+") expocodes found in metadata file:"+expocodes);
@@ -224,14 +231,14 @@ public class OadsOmeMetadata implements OmeMetadataInterface {
     public String getPlatformName() {
         return _platform.getName();
     }
-    private PlatformType _getPlatform() {
+    
+    private PlatformType _getPlatform(String datasetId) {
         List<PlatformType> platforms = _oads.getPlatforms();
         if ( platforms == null || platforms.isEmpty()) {
             throw new IllegalArgumentException("No platform found in metadata file.");
         }
         if ( platforms.size() > 1 ) {
-            throw new IllegalArgumentException("Multiple ("+platforms.size()+ 
-                                               ") platforms found in metadata file.");
+        	System.out.println("Multiple platforms found for datasetId:" + datasetId);
         }
         PlatformType platform = platforms.get(0);
         return platform;
@@ -411,7 +418,7 @@ public class OadsOmeMetadata implements OmeMetadataInterface {
 //            ex.printStackTrace();
 //        }
 //        System.out.println("Wrote XML to " + xmlFile.getAbsolutePath());
-        DatasetQCStatus status = OmeUtils.suggestDatasetQCFlag(socat, dataset);
+        DatasetQCStatus status = OadsUtils.suggestDatasetQCFlag(_oads, socat, dataset);
         System.out.println(dataset.getDatasetId() + " : OADS status: " + status);
         if ( ! Status.isAcceptable(status.getAutoSuggested())) {
         	System.out.println("AutoQC status not acceptable: "+ status.getAutoSuggested() + "."

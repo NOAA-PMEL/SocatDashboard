@@ -2,10 +2,13 @@ package gov.noaa.pmel.dashboard.metadata;
 
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.BaseVariableType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.Co2Socat;
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.EquilibratorMeasurementType;
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.EquilibratorType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.GasDetectorType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.OadsMetadataDocumentType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.StandardGasType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.StandardizationType;
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.VariableType;
 import gov.noaa.pmel.dashboard.datatype.SocatTypes;
 import gov.noaa.pmel.dashboard.handlers.SpellingHandler;
 import gov.noaa.pmel.dashboard.server.DashboardServerUtils;
@@ -14,6 +17,7 @@ import gov.noaa.pmel.dashboard.shared.DataColumnType;
 import gov.noaa.pmel.dashboard.shared.DatasetQCStatus;
 import gov.noaa.pmel.socatmetadata.SocatMetadata;
 import gov.noaa.pmel.socatmetadata.instrument.CalibrationGas;
+import gov.noaa.pmel.socatmetadata.instrument.Equilibrator;
 import gov.noaa.pmel.socatmetadata.instrument.GasSensor;
 import gov.noaa.pmel.socatmetadata.instrument.Instrument;
 import gov.noaa.pmel.socatmetadata.translate.CdiacReader;
@@ -25,6 +29,7 @@ import gov.noaa.pmel.socatmetadata.variable.AquGasConc;
 import gov.noaa.pmel.socatmetadata.variable.MethodType;
 import gov.noaa.pmel.socatmetadata.variable.Temperature;
 import gov.noaa.pmel.socatmetadata.variable.Variable;
+import gov.noaa.pmel.tws.util.StringUtils;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -186,6 +191,12 @@ public class OadsUtils {
             "spectrophotometric determinations of ph at multiple wavelengths using sulfonephthalein indicators",
             "spectroscopy"
     ));
+    private static final HashSet<String> ACCEPTABLE_CO2_MEASURE_SYSTEMS = new HashSet<String>(Arrays.asList(
+            "NDIR",
+//            "IR",
+            "CRDS",
+            "OF-CEAS"
+    ));
 
     /**
      * Pattern to extract a string (in group 1) with whitespace and punctuation trimmed from the ends.
@@ -202,47 +213,21 @@ public class OadsUtils {
      *         metadata to examine
      * @param dataset
      *         dataset associated with this metadata
-     * @param cdr2 
+     * //@param cdr2 
      *
      * @return the automation-suggested dataset QC
      *
      * @throws IllegalArgumentException
      *         if there are problems with the given Metadata
      */
+    // This has been copied over from OmeUtils exactly and edited lightly
     public static DatasetQCStatus _suggestDatasetQCFlag(OadsMetadataDocumentType oadsDoc,
                                                        SocatMetadata sdiMData,
-                                                       DashboardDataset dataset , CdiacReader cdr) 
-        throws IllegalArgumentException 
+                                                       DashboardDataset dataset) 
+    	throws IllegalArgumentException
     {
-        HashSet<String> varColNames = new HashSet<String>();
         HashMap<String,GasSensor> co2SensorsMap = new HashMap<String,GasSensor>();
-        for (BaseVariableType var : oadsDoc.getVariables()) {
-            String varName = var.getDatasetVarName();
-            if ( !varColNames.add(varName)) {
-                throw new IllegalArgumentException(
-                        "A column name is used to describe multiple columns the OME metadata");
-            }
-            VarType vt = cdr.getVarTypeFromColumnName(varName);
-            System.out.println(varName + " VarType:"+vt);
-//            String co2uncertainty = "Unknown";
-            if ( var instanceof Co2Socat ) {
-                Co2Socat co2 = (Co2Socat) var;
-                System.out.println(var);
-                StandardizationType std = co2.getStandardization();
-                System.out.println(varName + " std " + std);
-//                List<StandardGasType> stdGases = std.getStandardGas();
-//                GasDetectorType co2detector = co2.getGasDetector();
-                String uncertainty = co2.getUncertainty();
-                System.out.println(varName + " Uncertainty:"+uncertainty);
-                GasSensor co2sensor = new GasSensor();
-                co2sensor.setName(co2.getSamplingInstrument());
-                if ( co2SensorsMap.put(co2.getName(), co2sensor) != null) {
-                            throw new IllegalArgumentException("Unexpected duplicate name '" +
-                                    co2sensor.getName() + "' for a CO2 sensor");
-                }
-//                break;
-            }
-        }
+        // OCADS co2var.gasSensor
         for (Instrument instrument : sdiMData.getInstruments()) {
             if ( instrument instanceof GasSensor ) {
                 GasSensor sensor = (GasSensor) instrument;
@@ -256,14 +241,30 @@ public class OadsUtils {
                 }
             }
         }
+        // In case we need to fall back to basics.
+        Co2Socat co2common = null;
+        for (BaseVariableType var : oadsDoc.getVariables()) {
+        	if ( var instanceof Co2Socat ) {
+                co2common = (Co2Socat)var;
+                break;
+        	}
+        }
+        GasDetectorType gasDetector = co2common != null ?
+        									co2common.getGasDetector() :
+        									null;
+
+        HashSet<String> varColNames = new HashSet<String>();
         ArrayList<AirPressure> pressvars = new ArrayList<AirPressure>();
         ArrayList<Temperature> tempvars = new ArrayList<Temperature>();
         ArrayList<AquGasConc> co2vars = new ArrayList<AquGasConc>();
         ArrayList<GasSensor> co2sensors = new ArrayList<GasSensor>();
         for (Variable variable : sdiMData.getVariables()) {
-//            if ( !varColNames.add(variable.getColName()) )
-//                throw new IllegalArgumentException(
-//                        "A column name is used to describe multiple columns the OME metadata");
+            if ( StringUtils.emptyOrNull(variable.getColName())) {
+            	System.err.println("*** WARN: Variable with null or empty column name: " + variable.toString());
+            }
+            if ( !varColNames.add(variable.getColName()) )
+                throw new IllegalArgumentException(
+                        "A column name is used to describe multiple columns the OME metadata");
             if ( variable instanceof AirPressure ) {
                 pressvars.add((AirPressure) variable);
             }
@@ -297,7 +298,6 @@ public class OadsUtils {
         for (AquGasConc gasConc : co2vars) {
             NumericString accuracy = gasConc.getAccuracy();
             String units = accuracy.getUnitString();
-            System.out.println("accuracy:"+accuracy);
             boolean okay = false;
             for (String allowed : ALLOWED_UNITS) {
                 if ( units.startsWith(allowed) ) {
@@ -305,9 +305,12 @@ public class OadsUtils {
                     break;
                 }
             }
-            if ( !okay )
-                throw new IllegalArgumentException("Unexpected units of '" + units +
-                        "' for the accuracy of an aqueous CO2 measurement variable ");
+            if ( !okay ) {
+                units = gasConc.getVarUnit();
+            	if ( ! ALLOWED_UNITS.contains(units)) 
+                    throw new IllegalArgumentException("Unexpected units of '" + units +
+                            "' for the accuracy of an aqueous CO2 measurement variable ");
+            }
             if ( co2Accuracy > accuracy.getNumericValue() )
                 co2Accuracy = accuracy.getNumericValue();
         }
@@ -342,33 +345,31 @@ public class OadsUtils {
             comment += ".  ";
             acceptable = false;
         }
-        else if ( dataset != null ) {
-            ArrayList<DataColumnType> colTypes = dataset.getDataColTypes();
-            ArrayList<String> colNames = dataset.getUserColNames();
-            for (int k = 0; k < colNames.size(); k++) {
-                // Some columns containing (repeated) metadata may have been added
-                // only for the dashboard - instead of adding it in the prologue.
-                // At this time, do not worry about these not being described as well as
-                // the "obvious" names/types, although ideally all columns should be described.
-                boolean obvious = false;
-                for (DataColumnType obvType : OBVIOUS_DATA_COLUMN_TYPES) {
-                    if ( obvType.typeNameEquals(colTypes.get(k)) ) {
-                        obvious = true;
-                        break;
-                    }
-                }
-                if ( !obvious ) {
-                    String name = colNames.get(k);
-                    if ( !varColNames.contains(name) ) {
-                        comment += "Metadata incomplete: data column '" + name + "' is not described in the metadata.  ";
-                        acceptable = false;
-                        break;
-                    }
-                }
-            }
-        } else {
-            // XXX what to do? 
-        }
+//        else {
+//            ArrayList<DataColumnType> colTypes = dataset.getDataColTypes();
+//            ArrayList<String> colNames = dataset.getUserColNames();
+//            for (int k = 0; k < colNames.size(); k++) {
+//                // Some columns containing (repeated) metadata may have been added
+//                // only for the dashboard - instead of adding it in the prologue.
+//                // At this time, do not worry about these not being described as well as
+//                // the "obvious" names/types, although ideally all columns should be described.
+//                boolean obvious = false;
+//                for (DataColumnType obvType : OBVIOUS_DATA_COLUMN_TYPES) {
+//                    if ( obvType.typeNameEquals(colTypes.get(k)) ) {
+//                        obvious = true;
+//                        break;
+//                    }
+//                }
+//                if ( !obvious ) {
+//                    String name = colNames.get(k);
+//                    if ( !varColNames.contains(name) ) {
+//                        comment += "Metadata incomplete: data column '" + name + "' is not described in the metadata.  ";
+//                        acceptable = false;
+//                        break;
+//                    }
+//                }
+//            }
+//        }
         if ( !acceptable ) {
             autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
         }
@@ -489,6 +490,10 @@ public class OadsUtils {
                 if ( ACCEPTABLE_CO2_MEASURE_METHOD_DESCRIPTIONS.contains(descr) ) {
                     acceptable = true;
                     break;
+                } else if ( gasDetector!= null && 
+                        	ACCEPTABLE_CO2_MEASURE_SYSTEMS.contains(gasDetector.getType())) {
+                    acceptable = true;
+                    break;
                 }
             }
         }
@@ -513,14 +518,351 @@ public class OadsUtils {
         return status;
     }
 
-    public static DatasetQCStatus suggestDatasetQCFlag(// OadsMetadataDocumentType oadsDoc,
+    public static DatasetQCStatus __suggestDatasetQCFlag(OadsMetadataDocumentType oadsDoc,
                                                        SocatMetadata sdiMData,
-                                                       DashboardDataset dataset)  // , CdiacReader cdr) 
+                                                       DashboardDataset dataset) // , CdiacReader cdr) 
+        throws IllegalArgumentException 
+    {
+        /*
+         **
+         ** This is a bit of a hoge-poge of original OmeUtils code and
+         ** code adapted to oap_metadata_v0.2s XML
+         **
+         ** Going forward, refer to the OmeUtils suggestDatasetQCFlag code, 
+         ** as it is more complete.   Maybe.
+         */
+        HashSet<String> varColNames = new HashSet<String>();
+        HashMap<String,GasSensor> co2SensorsMap = new HashMap<String,GasSensor>();
+        for (Instrument instrument : sdiMData.getInstruments()) {
+            if ( instrument instanceof GasSensor ) {
+                GasSensor sensor = (GasSensor) instrument;
+                for (CalibrationGas gas : sensor.getCalibrationGases()) {
+                    if ( "CO2".equals(gas.getType()) ) {
+                        if ( co2SensorsMap.put(sensor.getName(), sensor) != null )
+                            throw new IllegalArgumentException("Unexpected duplicate name '" +
+                                    sensor.getName() + "' for a CO2 sensor");
+                        break;
+                    }
+                }
+            }
+        }
+        ArrayList<AirPressure> pressvars = new ArrayList<AirPressure>();
+        ArrayList<Temperature> tempvars = new ArrayList<Temperature>();
+        ArrayList<AquGasConc> co2vars = new ArrayList<AquGasConc>();
+        ArrayList<GasSensor> co2sensors = new ArrayList<GasSensor>();
+        for (Variable variable : sdiMData.getVariables()) {
+            if ( !varColNames.add(variable.getColName()) )
+                throw new IllegalArgumentException(
+                        "A column name is used to describe multiple columns the OME metadata: " + variable.getColName());
+            if ( variable instanceof AirPressure ) {
+                pressvars.add((AirPressure) variable);
+            }
+            else if ( variable instanceof Temperature ) {
+                tempvars.add((Temperature) variable);
+            }
+            else if ( variable instanceof AquGasConc ) {
+                AquGasConc gasConc = (AquGasConc) variable;
+                GasSensor gasSensor = null;
+                for (String instName : gasConc.getInstrumentNames()) {
+                    GasSensor sensor = co2SensorsMap.get(instName);
+                    if ( sensor != null ) {
+                        if ( gasSensor != null )
+                            throw new IllegalArgumentException("More than one CO2 sensor (" + instName +
+                                    " and " + gasSensor.getName() + ") for aqueous CO2 measurement variable " +
+                                    gasConc.getFullName());
+                        gasSensor = sensor;
+                    }
+                }
+                if ( gasSensor != null ) {
+                    co2vars.add(gasConc);
+                    co2sensors.add(gasSensor);
+                }
+            }
+        }
+        if ( co2vars.size() < 1 )
+            throw new IllegalArgumentException("No aqueous CO2 measurement variable found");
+
+        Co2Socat co2common = null;
+        for (BaseVariableType var : oadsDoc.getVariables()) {
+        	if ( var instanceof Co2Socat ) {
+                co2common = (Co2Socat)var;
+                break;
+        	}
+        }
+        
+        // Start autoSuggest evaluation
+        
+        DatasetQCStatus.Status autoSuggest;
+        // Start guess using the accuracy of CO2 measurements
+        double co2Accuracy = 999.0;
+        String co2UncStr = co2common.getUncertainty();
+        if ( StringUtils.emptyOrNull(co2UncStr)) {
+            String fail = "Uncertainty of CO2 measurement could not be determined.";
+            DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, fail);
+            status.setAutoSuggested(DatasetQCStatus.Status.SUSPENDED);
+            return status;
+        }
+        NumericString co2accuracy_ns = NumericString.guess(co2UncStr);
+        System.out.println("accuracy:"+co2accuracy_ns);
+        String units = co2accuracy_ns.getUnitString();
+        boolean okay = false;
+        for (String allowed : ALLOWED_UNITS) {
+            if ( units.startsWith(allowed) ) {
+                okay = true;
+                break;
+            }
+        }
+        if ( !okay )
+            throw new IllegalArgumentException("Unexpected units of '" + units +
+                    "' for the accuracy of an aqueous CO2 measurement variable ");
+        if ( co2Accuracy > co2accuracy_ns.getNumericValue() )
+            co2Accuracy = co2accuracy_ns.getNumericValue(); 
+        
+        String comment = "(from automated QC) ";
+        if ( co2Accuracy <= 2.0 ) {
+            comment += "Accuracy of aqueous CO2 less than 2 uatm.  ";
+            autoSuggest = DatasetQCStatus.Status.ACCEPTED_B;
+        } else if ( co2Accuracy <= 5.0 ) {
+            comment += "Accuracy of aqueous CO2 less than 5 uatm.  ";
+            autoSuggest = DatasetQCStatus.Status.ACCEPTED_C;
+        } else {
+            // Alternative sensors with CO2 accuracy within 10.0 could be ACCEPTED_E.  However, they need a clear
+            // and detailed description of the calibration, so an automation-suggested flag is not possible.
+            comment += "Accuracy of aqueous CO2 could not be determined or was greater than 5 uatm; " +
+                    "alternate sensors (flag E) were not considered.";
+            DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, comment);
+            status.setAutoSuggested(DatasetQCStatus.Status.SUSPENDED);
+            return status;
+        }
+
+        // Rough judgement on whether metadata is complete
+        boolean acceptable = true;
+//        HashSet<String> invalids = getInvalidFieldNames();
+        HashSet<String> invalids = sdiMData.invalidFieldNames();
+        if ( invalids.size() > 0 ) {
+            comment += "Metadata incomplete: ";
+            for (String expl : invalids) {
+                comment += expl + "; ";
+            }
+            comment += ".  ";
+            acceptable = false;
+        }
+        else if ( dataset != null ) {
+            ArrayList<DataColumnType> colTypes = dataset.getDataColTypes();
+            ArrayList<String> colNames = dataset.getUserColNames();
+            for (int k = 0; k < colNames.size(); k++) {
+                // Some columns containing (repeated) metadata may have been added
+                // only for the dashboard - instead of adding it in the prologue.
+                // At this time, do not worry about these not being described as well as
+                // the "obvious" names/types, although ideally all columns should be described.
+                boolean obvious = false;
+                for (DataColumnType obvType : OBVIOUS_DATA_COLUMN_TYPES) {
+                    if ( obvType.typeNameEquals(colTypes.get(k)) ) {
+                        obvious = true;
+                        break;
+                    }
+                }
+                if ( !obvious ) {
+                    String name = colNames.get(k);
+                    if ( !varColNames.contains(name) ) {
+                        comment += "Metadata incomplete: data column '" + name + "' is not described in the metadata.  ";
+                        acceptable = false;
+                        break;
+                    }
+                }
+            }
+        } else {
+            // XXX what to do? 
+        }
+        if ( !acceptable ) {
+            autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
+        }
+
+        // Alternative sensors with CO2 accuracy within 5.0 are not subject to the temperature
+        // and pressure restrictions.  However, they need a clear and detailed description of
+        // the calibration, so an automation-suggested flag is not possible.  So failing to give
+        // a flag (raising an exception) is an acceptable response.
+
+        // Accuracy of temperatures within 0.2 °C (0.05 °C for ACCEPTED_B)
+        double tempAccuracy = 999.0;
+        NumericString tAccuracy = null;
+        if ( tempvars.isEmpty()) {
+            EquilibratorType equ = co2common.getEquilibrator();
+            if ( equ == null ) {
+            	// no good
+            }
+            EquilibratorMeasurementType equTemp = equ.getTemperatureMeasurement();
+            if ( equTemp == null ) {
+            	// no good
+            }
+            String tempMeasureUncStr = equTemp.getUncertainty();
+            if ( tempMeasureUncStr == null ) {
+            	// no good
+            }
+            tAccuracy = NumericString.guess(tempMeasureUncStr);
+        } else {
+            for (Temperature temperature : tempvars) {
+                tAccuracy = temperature.getAccuracy();
+                // Temperature variables must units of °C
+                if ( tempAccuracy > co2accuracy_ns.getNumericValue() )
+                    tempAccuracy = co2accuracy_ns.getNumericValue();
+            }
+        }
+        if ( tempAccuracy <= 0.05 ) {
+            comment += "Accuracy of temperature measurements 0.05 deg C or less.  ";
+        }
+        else if ( tempAccuracy <= 0.2 ) {
+            comment += "Accuracy of temperature measurements between 0.05 and 0.2 deg C.  ";
+            if ( autoSuggest.equals(DatasetQCStatus.Status.ACCEPTED_B) )
+                autoSuggest = DatasetQCStatus.Status.ACCEPTED_C;
+        }
+        else {
+            comment += "Accuracy of temperature measurements could not be determined or exceeds 0.2 deg C; " +
+                    "alternatve sensors (flag E) were not considered.";
+            DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, comment);
+            status.setAutoSuggested(DatasetQCStatus.Status.SUSPENDED);
+            return status;
+        }
+
+        // Accuracy of air pressure within 5.0 hPa (2.0 hPa for ACCEPTED_B)
+        // TODO: If equilibrator pressure is the sum of an external pressure sensor and
+        //  a differential pressure sensor, the accuracy should be combined (root sum of squares).
+        double pressAccuracy = 999.0;
+        NumericString pAccuracy = null;
+        if ( pressvars.isEmpty()) {
+            EquilibratorType equ = co2common.getEquilibrator();
+            if ( equ == null ) {
+            	// no good
+            }
+            EquilibratorMeasurementType equPres = equ.getPressureMeasurement();
+            if ( equPres == null ) {
+            	// no good
+            }
+            String presMeasureUncStr = equPres.getUncertainty();
+            if ( presMeasureUncStr == null ) {
+            	// no good
+            }
+            tAccuracy = NumericString.guess(presMeasureUncStr);
+        } else {
+            for (AirPressure pressure : pressvars) {
+                pAccuracy = pressure.getAccuracy();
+                // AirPressures variables must units of hPa
+                if ( pressAccuracy > co2accuracy_ns.getNumericValue() )
+                    pressAccuracy = co2accuracy_ns.getNumericValue();
+            }
+        }
+        pressAccuracy = pAccuracy.getNumericValue();
+        if ( pressAccuracy <= 2.0 ) {
+            comment += "Accuracy of pressure measurements 2.0 hPa or less";
+            if ( pressvars.size() > 1 )
+                comment += " (no attempt was made to adjust accuracy for differential pressure instruments)";
+            comment += ".  ";
+        }
+        else if ( pressAccuracy <= 5.0 ) {
+            comment += "Accuracy of pressure measurements between 2.0 and 5.0 hPa";
+            if ( pressvars.size() > 1 )
+                comment += " (no attempt was made to adjust accuracy for differential pressure instruments)";
+            comment += ".  ";
+            if ( autoSuggest.equals(DatasetQCStatus.Status.ACCEPTED_B) )
+                autoSuggest = DatasetQCStatus.Status.ACCEPTED_C;
+        }
+        else {
+            comment += "Accuracy of pressure measurements could not be determined or exceeds 5.0 hPa; " +
+                    "alternatve sensors (flag E) were not considered.  ";
+            DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, comment);
+            status.setAutoSuggested(DatasetQCStatus.Status.SUSPENDED);
+            return status;
+        }
+
+        int numNonZeroCalibGases = -1;
+        int numCalibGases = -1;
+        for (GasSensor sensor : co2sensors) {
+            ArrayList<CalibrationGas> calibGasList = sensor.getCalibrationGases();
+            int numNonZeroGases = 0;
+            for (CalibrationGas gas : calibGasList) {
+                try {
+                    if ( gas.isNonZero() )
+                        numNonZeroGases++;
+                } catch ( Exception ex ) {
+                    // No concentration or no accuracy - ignore this gas
+                }
+            }
+            if ( numNonZeroCalibGases < numNonZeroGases ) {
+                numNonZeroCalibGases = numNonZeroGases;
+                numCalibGases = calibGasList.size();
+            }
+        }
+        // For ACCEPTED_B, at least two non-zero concentration calibration gases spanning entire range of fCO2 values
+        // For ACCEPTED_C or ACCEPTED_D, at least two calibration gases, one of which can be zero concentration
+        if ( numCalibGases > 0 ) {
+            comment += numCalibGases + " calibration gasses";
+            if ( numNonZeroCalibGases >= 0 )
+                comment += ", " + numNonZeroCalibGases + " of which have non-zero concentrations";
+            comment += ".  ";
+        }
+        if ( numCalibGases < 2 ) {
+            comment += "Not enough calibration gasses.  ";
+            DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, comment);
+            status.setAutoSuggested(DatasetQCStatus.Status.SUSPENDED);
+            return status;
+        }
+        if ( numNonZeroCalibGases < 1 ) {
+            comment += "Not enough non-zero concentration calibration gasses.  ";
+            DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, comment);
+            status.setAutoSuggested(DatasetQCStatus.Status.SUSPENDED);
+            return status;
+        }
+        if ( autoSuggest.equals(DatasetQCStatus.Status.ACCEPTED_B) && (numNonZeroCalibGases < 2) )
+            autoSuggest = DatasetQCStatus.Status.ACCEPTED_C;
+
+        // For ACCEPTED_B or ACCEPTED_C (not alternative sensor),
+        // CO2 must be measured continuously using IR, GC, or spectroscopy.
+        acceptable = false;
+        for (AquGasConc gasConc : co2vars) {
+            if ( gasConc.getMeasureMethod() == MethodType.MEASURED_INSITU ) {
+                String descr = gasConc.getMethodDescription().toLowerCase();
+                // Trim space and punctuation off the ends.
+                // This should always match as all characters in the regex are optional
+                Matcher matcher = PUNCTIONATION_STRIP_PATTERN.matcher(descr);
+                if ( matcher.matches() )
+                    descr = matcher.group(1);
+                if ( ACCEPTABLE_CO2_MEASURE_METHOD_DESCRIPTIONS.contains(descr) ) {
+                    acceptable = true;
+                    break;
+                }
+            }
+        }
+        if ( !acceptable ) {
+            comment += "CO2 measurements not continuous or not made by a method recognized as IR, GC, or spectroscopy.  ";
+            autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
+        }
+
+        // TODO: If standardized data is provided, check acceptable ranges and variations
+
+        // ACCEPTED_B must be:
+        //     calibration gas concentrations spans the entire range of fCO2 values
+        //     warming between SST and Tequ less than 1 deg C
+        // ACCEPTED_C (not alternative sensor) must be either:
+        //     [0.8,1.2] times the calibration gas concentrations spans the entire range of fCO2 values
+        //     warming between SST and Tequ less than 3 deg C
+
+        if ( autoSuggest.equals(DatasetQCStatus.Status.ACCEPTED_B) )
+            comment += "No attempt was made to find high-quality crossovers.";
+        DatasetQCStatus status = new DatasetQCStatus(DatasetQCStatus.Status.PRIVATE, comment);
+        status.setAutoSuggested(autoSuggest);
+        return status;
+    }
+
+    public static DatasetQCStatus suggestDatasetQCFlag(OadsMetadataDocumentType oadsDoc,
+                                                       SocatMetadata sdiMData,
+                                                       DashboardDataset dataset)
         throws IllegalArgumentException 
     {
         // TODO: If standardized data is provided, check acceptable ranges and variations
-        DatasetQCStatus status = OmeUtils.suggestDatasetQCFlag(sdiMData, dataset);
-        System.out.println(dataset.getDatasetId() + " : OME status: " + status);
+//        DatasetQCStatus status = OmeUtils.suggestDatasetQCFlag(sdiMData, dataset);
+        DatasetQCStatus status = _suggestDatasetQCFlag(oadsDoc, sdiMData, dataset);
+        if ( dataset != null )
+            System.out.println(dataset.getDatasetId() + " : OME status: " + status);
         return status;
     }
 

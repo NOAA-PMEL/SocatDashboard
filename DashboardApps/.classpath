@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <classpath>
 	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry kind="con" path="org.eclipse.jdt.junit.JUNIT_CONTAINER/5"/>
+	<classpathentry kind="con" path="com.gwtplugins.gwt.eclipse.core.GWT_CONTAINER"/>
 	<classpathentry kind="src" path="src/main/java"/>
-	<classpathentry kind="src" path="src/test/java"/>
-	<classpathentry combineaccessrules="false" kind="src" path="/OmeMetadata"/>
-	<classpathentry combineaccessrules="false" kind="src" path="/SocatMetadata"/>
-	<classpathentry combineaccessrules="false" kind="src" path="/UploadDashboard"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/gwt-user"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/antlr-runtime-3.4"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/avalon-framework-api-4.3.1"/>
@@ -41,5 +39,9 @@
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/xmlgraphics-commons-2.2"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/netcdfAll-4.6.11"/>
 	<classpathentry kind="con" path="org.eclipse.jdt.USER_LIBRARY/junit:junit:4.12"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/SOCAT-OmeMetadata"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/SOCAT-SocatMetadata"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/SOCAT-UploadDashboard"/>
+	<classpathentry kind="con" path="org.eclipse.jst.j2ee.internal.web.container/SOCAT-UploadDashboard"/>
 	<classpathentry kind="output" path="bin"/>
 </classpath>

@@ -5,7 +5,9 @@ package gov.noaa.pmel.dashboard.actions;
 
 import gov.noaa.pmel.dashboard.handlers.DataFileHandler;
 import gov.noaa.pmel.dashboard.handlers.MetadataFileHandler;
+import gov.noaa.pmel.dashboard.metadata.DashboardOmeMetadata;
 import gov.noaa.pmel.dashboard.metadata.OmeMetadataInterface;
+import gov.noaa.pmel.dashboard.server.DashboardConfigStore;
 import gov.noaa.pmel.dashboard.server.DashboardServerUtils;
 import gov.noaa.pmel.dashboard.shared.DashboardMetadata;
 import gov.noaa.pmel.dashboard.shared.DashboardUtils;
@@ -47,8 +49,8 @@ public class OadsPdfGenerator implements PdfGenerator {
         // Because you shouldn't need all that other crap just to generate the PDF file...
     }
     /**
-     * Converts OME XML documents provided by the given metadata file handler to a human-friendly PDF format.  Uses the
-     * "omexml.xsl" stylesheet file, along with any other required resource files, in the given resources directory to
+     * Converts OADS XML documents provided by the given metadata file handler to a human-friendly PDF format.  Uses the
+     * "oadsfo.xsl" stylesheet file, along with any other required resource files, in the given resources directory to
      * format the OME XML.
      *
      * @param resourcesDir
@@ -116,7 +118,7 @@ public class OadsPdfGenerator implements PdfGenerator {
         File pdfFile = metadataHandler.getMetadataFile(upperExpo, DashboardUtils.PI_OME_PDF_FILENAME);
         // Output stream for the PDF that will be generated
         
-        Class<? extends OmeMetadataInterface> mdClass = MetadataFileHandler.getMetadataClass(xmlFile);
+        Class<? extends OmeMetadataInterface> mdClass = DashboardOmeMetadata.getMetadataClass(xmlFile);
         OmeMetadataInterface mdi;
         try {
             mdi = mdClass.getDeclaredConstructor().newInstance();
@@ -140,9 +142,13 @@ public class OadsPdfGenerator implements PdfGenerator {
     }
     
     public void createOadsPdf(String upperExpo, File xmlFile, File pdfFile, File xsltFile) throws IOException {
+        createPdf(upperExpo, xmlFile, pdfFile, xsltFile);
+    }
+    
+    public void createPdf(String upperExpo, File xmlFile, File pdfFile, File xsltFile) throws IOException {
         try ( BufferedOutputStream pdfOut = new BufferedOutputStream(new FileOutputStream(pdfFile)); ) {
             // Get the Fop for converting XSL-FORMAT into PDF to be written to the PDF output stream
-            System.out.println(xmlFile +" : " + pdfFile);
+            System.out.println("Creating PDF for " + xmlFile +" : " + pdfFile);
             FOUserAgent foUserAgent;
             try {
                 fopFactory = FopFactory.newInstance(xsltFile.getParentFile().toURI());
@@ -210,6 +216,7 @@ public class OadsPdfGenerator implements PdfGenerator {
      */
     private static void dumpMoFo(File xmlFile, File xsltFile) {
         String outFileName = xmlFile.getName().replace(".xml", "_fo.xml");
+//        File outDir = new File(DashboardConfigStore.get(false).getAppContentDir(), "pdf_fo_files");
         File outFile = new File(xmlFile.getParent(), outFileName);
         System.out.println("using XSL file " + xsltFile.getAbsolutePath() + 
                            " to output FO file " + outFile.getAbsolutePath());

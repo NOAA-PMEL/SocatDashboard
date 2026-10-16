@@ -815,38 +815,19 @@ public class MetadataFileHandler extends VersionedFileHandler {
      *         if the dataset ID (expocode) in the metadata file does not match that in the metadata properties
      */
     public DashboardOmeMetadata getOmeFromFile(DashboardMetadata mdata)
-            throws IllegalArgumentException {
+            throws IllegalArgumentException, IllegalStateException {
         File mdataFile = getMetadataFile(mdata.getDatasetId(), mdata.getFilename());
         // XXX Will have to know if this is CDIAC/OME or OADS.  Perhaps we add that to DashboardMetadata?
         
-        Class<? extends OmeMetadataInterface> mdataClass = getMetadataClass(mdataFile);
-        DashboardOmeMetadata omeMData = new DashboardOmeMetadata(mdataClass, mdata, mdataFile);
-//        DashboardOmeMetadata omeMData = new DashboardOmeMetadata(CdiacOmeMetadata.class, mdata, mdataFile);
-        return omeMData;
+        try {
+            Class<? extends OmeMetadataInterface> mdataClass = DashboardOmeMetadata.getMetadataClass(mdataFile);
+            DashboardOmeMetadata omeMData = new DashboardOmeMetadata(mdataClass, mdata, mdataFile);
+            return omeMData;
+        } catch (IOException iox) {
+        	throw new IllegalStateException(iox);
+        }
     }
 
-    public static Class<? extends OmeMetadataInterface> getMetadataClass(File mdataFile) {
-        Class<? extends OmeMetadataInterface> mdataClass = null;
-        Document mdataDoc;
-        try {
-            mdataDoc = (new SAXBuilder()).build(mdataFile);
-            Element root = mdataDoc.getRootElement();
-            String name = root.getName().toLowerCase();
-            switch (name) {
-                case "x_tags":
-                    mdataClass = CdiacOmeMetadata.class;
-                    break;
-                case "oads_metadata":
-                    mdataClass = OadsOmeMetadata.class;
-                    break;
-                default:
-                    throw new IllegalStateException("Unknown metadata type: " + name);
-            }
-        } catch ( Exception ex ) {
-            throw new IllegalArgumentException(ex);
-        }
-        return mdataClass;
-    }
     /**
      * Create the WOCE flags messages file from the WOCE flags in the database.
      * This file is NOT added as a metadata document.

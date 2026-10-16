@@ -78,7 +78,7 @@ public class TestOadsUtils {
                                         .assignDatasetDataFromInput(null, dataReader2,  dataFileFormat,
                                                                     "me", 0, 10);
 //            DatasetQCStatus status = OadsUtils.suggestDatasetQCFlag(doc, sdi, ddd, cdr);
-            DatasetQCStatus oadsStatus = OadsUtils.suggestDatasetQCFlag(oadsSdi, dd2);
+            DatasetQCStatus oadsStatus = OadsUtils.suggestDatasetQCFlag(doc, oadsSdi, dd2);
             System.out.println("OADS Status: "+ oadsStatus);
 //            if ( !omeStatus.equals(oadsStatus) ) {
 //                System.out.println("***** OmeUtils and Oads QC Status differ! ");

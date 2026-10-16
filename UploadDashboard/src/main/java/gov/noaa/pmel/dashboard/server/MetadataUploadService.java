@@ -1,18 +1,21 @@
 package gov.noaa.pmel.dashboard.server;
 
-import gov.noaa.pmel.dashboard.actions.OmePdfGenerator;
 import gov.noaa.pmel.dashboard.actions.PdfGenerator;
 import gov.noaa.pmel.dashboard.handlers.DataFileHandler;
 import gov.noaa.pmel.dashboard.handlers.DatabaseRequestHandler;
 import gov.noaa.pmel.dashboard.handlers.DsgNcFileHandler;
 import gov.noaa.pmel.dashboard.handlers.MetadataFileHandler;
+import gov.noaa.pmel.dashboard.metadata.CdiacOmeMetadata;
 import gov.noaa.pmel.dashboard.metadata.DashboardOmeMetadata;
+import gov.noaa.pmel.dashboard.metadata.OadsOmeMetadata;
+import gov.noaa.pmel.dashboard.metadata.OmeMetadataInterface;
 import gov.noaa.pmel.dashboard.qc.QCEvent;
 import gov.noaa.pmel.dashboard.shared.DashboardDataset;
 import gov.noaa.pmel.dashboard.shared.DashboardMetadata;
 import gov.noaa.pmel.dashboard.shared.DashboardUtils;
 import gov.noaa.pmel.dashboard.shared.DatasetQCStatus;
 import gov.noaa.pmel.oads.util.StringUtils;
+import gov.noaa.pmel.tws.util.ApplicationConfiguration;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -86,7 +89,7 @@ public class MetadataUploadService extends CommonServiceBase {
         String datasetIds = null;
         String uploadTimestamp = null;
         String omeIndicator = null;
-        String xmlIndicator = null;
+        String xmlFlavor = null;
         FileItem metadataItem = null;
         try {
             Map<String,List<FileItem>> paramMap = metadataUpload.parseParameterMap(request);
@@ -110,7 +113,7 @@ public class MetadataUploadService extends CommonServiceBase {
 
                 itemList = paramMap.get("xmltoken");
                 if ( (itemList != null) && (itemList.size() == 1) ) {
-                    xmlIndicator = itemList.get(0).getString();
+                    xmlFlavor = itemList.get(0).getString();
                 }
 
                 itemList = paramMap.get("metadataupload");
@@ -157,18 +160,18 @@ public class MetadataUploadService extends CommonServiceBase {
             return;
         }
 
-        boolean isOme = omeIndicator.equals("true");
-        boolean isOmeXml = "OME".equals(xmlIndicator);
+        boolean isXml = omeIndicator.equals("true");
+        boolean isOmeXml = "OME".equals(xmlFlavor); // XXX TODO: figure this out from the XML!
         String version = configStore.getUploadVersion();
 
         MetadataFileHandler metadataHandler = configStore.getMetadataFileHandler();
         DataFileHandler dataFileHandler = configStore.getDataFileHandler();
-        PdfGenerator omePdfGenerator = configStore.getPdfGenerator(isOmeXml);
+        PdfGenerator pdfGenerator = configStore.getPdfGenerator(isOmeXml);
         DatabaseRequestHandler databaseHandler = configStore.getDatabaseRequestHandler();
         DsgNcFileHandler dsgHandler = configStore.getDsgNcFileHandler();
 
         String uploadFilename;
-        if ( isOme ) {
+        if ( isXml ) {
             // Save under the PI_OME_FILENAME at this time.
             uploadFilename = DashboardUtils.PI_OME_FILENAME;
         }
@@ -191,28 +194,47 @@ public class MetadataUploadService extends CommonServiceBase {
         DashboardMetadata metadata = null;
         for (String id : idSet) {
             try {
-            	File tmpFile = File.createTempFile("socat_metadata_"+uploadFilename.replaceAll(" ", "."), ".tmp");
+            	File tmpFile = File.createTempFile("socat_metadata_"+uploadFilename.replaceAll(" ", ".")+".", ".tmp");
             	metadataItem.write(tmpFile);
-	            VScanner scanner = new VScanner();
-	            String quarantine = getQuarantineLocation(username);
-	            try {
-		            boolean hasVirus = scanner.scanFile(tmpFile, quarantine);
-		            if ( hasVirus ) {
-		            	String alertMsg = new StringBuilder()
-		            						.append("*** ALERT *** Virus detected in uploaded file ")
-		            						.append(uploadFilename)
-		            						.append(" : ")
-		            						.append(scanner.getVirus())
-		            						.toString();
-		            						
+            	boolean scanFile = ApplicationConfiguration.getProperty("oap.virus.scan", true);
+            	if ( scanFile ) {
+		            String quarantine = getQuarantineLocation(username);
+		            try {
+			            VScanner scanner = new VScanner();
+			            boolean hasVirus = scanner.scanFile(tmpFile, quarantine);
+			            if ( hasVirus ) {
+			            	String alertMsg = new StringBuilder()
+			            						.append("*** ALERT *** Virus detected in uploaded file ")
+			            						.append(uploadFilename)
+			            						.append(" : ")
+			            						.append(scanner.getVirus())
+			            						.toString();
+			            						
+			            	logger.warn("Exception scanning uploaded data file: " + uploadFilename  // XXX TODO: abort w/ error?
+			            				+ " @ " + tmpFile.getPath() + " : " + alertMsg);
+			                // Mark as a failed file, and go on to the next
+			            	errorMsgs.add(DashboardUtils.INVALID_FILE_HEADER_TAG + " " + uploadFilename);
+			                errorMsgs.add(alertMsg);
+			                errorMsgs.add("\n");
+			                errorMsgs.add(VIRUS_DETECTED);
+			                errorMsgs.add(DashboardUtils.END_OF_ERROR_MESSAGE_TAG);
+			                try {
+				                metadataItem.delete();
+			                } catch (Exception ex2) {
+			                	if ( !StringUtils.emptyOrNull(quarantine)) {
+			                		logger.warn("Failed to delete uploaded file item: " + ex2);
+			                	}
+			                	
+			                }
+			                metadataItem.delete();
+			                break;
+		//	            	throw iax;
+			            }
+		            } catch (Exception ex) {
 		            	logger.warn("Exception scanning uploaded data file: " + uploadFilename  // XXX TODO: abort w/ error?
-		            				+ " @ " + tmpFile.getPath() + " : " + alertMsg);
+		            				+ " @ " + tmpFile.getPath() + " : " + ex);
 		                // Mark as a failed file, and go on to the next
-		            	errorMsgs.add(DashboardUtils.INVALID_FILE_HEADER_TAG + " " + uploadFilename);
-		                errorMsgs.add(alertMsg);
-		                errorMsgs.add("\n");
-		                errorMsgs.add(VIRUS_DETECTED);
-		                errorMsgs.add(DashboardUtils.END_OF_ERROR_MESSAGE_TAG);
+		                errorMsgs.add(ex.getMessage());
 		                try {
 			                metadataItem.delete();
 		                } catch (Exception ex2) {
@@ -221,25 +243,11 @@ public class MetadataUploadService extends CommonServiceBase {
 		                	}
 		                	
 		                }
-		                metadataItem.delete();
 		                break;
-	//	            	throw iax;
 		            }
-	            } catch (Exception ex) {
-	            	logger.warn("Exception scanning uploaded data file: " + uploadFilename  // XXX TODO: abort w/ error?
-	            				+ " @ " + tmpFile.getPath() + " : " + ex);
-	                // Mark as a failed file, and go on to the next
-	                errorMsgs.add(ex.getMessage());
-	                try {
-		                metadataItem.delete();
-	                } catch (Exception ex2) {
-	                	if ( !StringUtils.emptyOrNull(quarantine)) {
-	                		logger.warn("Failed to delete uploaded file item: " + ex2);
-	                	}
-	                	
-	                }
-	                break;
-	            }
+            	} else {
+            		logger.warn("Not scanning uploaded file: " + uploadFilename);
+            	}
 
                 // Save the metadata document for this cruise
                 if ( metadata == null ) {
@@ -251,9 +259,9 @@ public class MetadataUploadService extends CommonServiceBase {
                 }
                 // Update the metadata documents associated with this cruise
                 DashboardDataset dataset;
-                if ( isOme ) {
+                if ( isXml ) {
                     try {
-                        dataset = processXmlMetadata(id, metadata, metadataHandler, dataFileHandler, omePdfGenerator);
+                        dataset = processXmlMetadata(id, isOmeXml, metadata, metadataHandler, dataFileHandler, pdfGenerator);
                     } catch ( IllegalArgumentException ex ) {
                         // Problem with this PI_OME metadata - delete it
                         try {
@@ -274,8 +282,8 @@ public class MetadataUploadService extends CommonServiceBase {
                 if ( !Boolean.TRUE.equals(dataset.isEditable()) ) {
                     Date now = new Date();
                     String comment;
-                    if ( isOme )
-                        comment = "Update of " + xmlIndicator + " XML metadata.  ";
+                    if ( isXml )
+                        comment = "Update of " + xmlFlavor + " XML metadata.  ";
                     else
                         comment = "Update of metadata file \"" + uploadFilename + "\".  ";
                     comment += "Data and WOCE flags were not changed.";
@@ -367,23 +375,30 @@ public class MetadataUploadService extends CommonServiceBase {
      * @throws IllegalArgumentException
      *         if the OME metadata is invalid, or if there is a problem generating the PDF from the OME metadata
      */
-    public static DashboardDataset processXmlMetadata(String id, DashboardMetadata metadata,
+    public static DashboardDataset processXmlMetadata(String id, boolean isOmeXml, DashboardMetadata metadata,
             MetadataFileHandler metadataHandler, DataFileHandler dataFileHandler,
             PdfGenerator pdfGenerator) throws IllegalArgumentException {
 
         // Make sure the contents are valid OME XML
         DashboardOmeMetadata omedata;
+        // This is taken care of in the "getOmeFromFile()" method
+//        Class<? extends OmeMetadataInterface> mdClass = null;
+//        if ( isOmeXml ) {
+//            mdClass = CdiacOmeMetadata.class;
+//        } else {
+//            mdClass = OadsOmeMetadata.class;
+//        }
+//            omedata = new DashboardOmeMetadata(mdClass, metadata, mdataFile);
         try {
             omedata = metadataHandler.getOmeFromFile(metadata);
         } catch ( IllegalArgumentException ex ) {
-            throw new IllegalArgumentException("Invalid OME metadata file: " + ex.getMessage());
+            throw new IllegalArgumentException("Invalid " + (isOmeXml ? "OME" : "SOCAT") + " metadata XML file: " + ex.getMessage());
         }
         // Generate the PDF from this PI_OME.xml file; this adds the PDF file as a "supplemental document"
         try {
             pdfGenerator.createPdf(id);
         } catch ( Exception ex ) {
-            System.err.println("Failed to create PDF from uploaded XML: " + ex.getMessage()); // XXX TODO: better notification
-            ex.printStackTrace();
+            logger.warn("Failed to create PDF from uploaded XML: " + ex.getMessage(),ex); // XXX TODO: better notification
 //            throw new IllegalArgumentException("Unable to create the PDF from the OME XML: " + ex.getMessage());
         }
         // "Add" this OME metadata file by assigning the OME timestamp, and get the dataset information
@@ -406,7 +421,8 @@ public class MetadataUploadService extends CommonServiceBase {
              * Either there is a problem with the metadata or the code to recommend
              * a dataset QC flag is faulty; whatever the reason, do not make a recommendation,
              * but keep this OME metadata (so squash this exception).
-             * BUT AT LEAST SAY SOMETHING ABOUT IT!!!
+             * 
+             * XXX TODO: BUT AT LEAST SAY SOMETHING ABOUT IT!!!
              */
         }
         return dataset;

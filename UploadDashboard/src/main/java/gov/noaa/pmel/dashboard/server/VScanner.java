@@ -110,6 +110,10 @@ public class VScanner {
 			exit = runner.runCommand();
 			outputString = new String(out.toByteArray(), "UTF-8");
 			errorString = new String(err.toByteArray(), "UTF-8");
+			if ( errorString.startsWith("ERROR")) {
+				logger.warn("ERROR scanning file " + file.getName() + " : " + errorString);
+				return false;
+			}
 		} catch (Exception ex) {
 			throw ex;
 		}

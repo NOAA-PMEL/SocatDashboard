@@ -579,7 +579,8 @@ public class DsgNcFileHandler {
             }
         } catch ( Exception ex ) {
             throw new IllegalArgumentException(
-                    "Problems resetting all_region_ids in the full-data DSG file for " + datasetId);
+                    "Problems resetting all_region_ids in the full-data DSG file for " + datasetId 
+                    + " : " + ex.getMessage(), ex);
         }
         // Assign this all_region_ids value to the decimated-data DSG file
         DsgNcFile decDsgFile = getDecDsgNcFile(datasetId);

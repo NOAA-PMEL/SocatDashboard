@@ -33,7 +33,8 @@ public class DatasetQCStatus implements Comparable<DatasetQCStatus>, Serializabl
         ACCEPTED_E,
         COMMENT,
         RENAMED,
-        SUBMITTED;
+        SUBMITTED,
+        NOT_AVAILABLE; // If there is an error processing the metadata
         // SUBMITTED is only for backwards compatibility with dashboard dataset properties file
 
         /**

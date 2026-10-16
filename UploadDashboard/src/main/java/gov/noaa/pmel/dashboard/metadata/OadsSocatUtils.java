@@ -3,27 +3,24 @@ package gov.noaa.pmel.dashboard.metadata;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.AddressType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.BaseVariableType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.Co2Socat;
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.EquilibratorMeasurementType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.EquilibratorType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.FundingSourceType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.GasDetectorType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.OadsMetadataDocumentType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.OrderedStringElementType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.PersonContactInfoType;
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.PersonIdentifierType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.PersonType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.StandardGasType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.StandardizationType;
-import gov.noaa.ncei.oads.xml.v_a0_2_2s.TypedIdentifierType;
 import gov.noaa.pmel.socatmetadata.Coverage;
 import gov.noaa.pmel.socatmetadata.MiscInfo;
 import gov.noaa.pmel.socatmetadata.SocatMetadata;
-import gov.noaa.pmel.socatmetadata.instrument.Analyzer;
 import gov.noaa.pmel.socatmetadata.instrument.CalibrationGas;
 import gov.noaa.pmel.socatmetadata.instrument.Equilibrator;
 import gov.noaa.pmel.socatmetadata.instrument.GasSensor;
 import gov.noaa.pmel.socatmetadata.instrument.Instrument;
-import gov.noaa.pmel.socatmetadata.instrument.PressureSensor;
-import gov.noaa.pmel.socatmetadata.instrument.SalinitySensor;
-import gov.noaa.pmel.socatmetadata.instrument.TemperatureSensor;
 import gov.noaa.pmel.socatmetadata.person.Investigator;
 import gov.noaa.pmel.socatmetadata.person.Person;
 import gov.noaa.pmel.socatmetadata.person.Submitter;
@@ -43,20 +40,17 @@ import gov.noaa.pmel.socatmetadata.variable.Temperature;
 import gov.noaa.pmel.socatmetadata.variable.Variable;
 import gov.noaa.pmel.tws.util.StringUtils;
 
-import org.jdom2.Document;
-import org.jdom2.Element;
-import org.jdom2.input.SAXBuilder;
-
-import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 // from CdiacReader
 public class OadsSocatUtils { // extends DocumentHandler {
@@ -266,11 +260,12 @@ public class OadsSocatUtils { // extends DocumentHandler {
     private static final HashMap<String,VarType> DEFAULT_KEY_TO_TYPE_MAP;
     // Assignment at the end of this file
 
-    HashMap<String,VarType> keyToTypeMap;
+    static /* XXX ??? */ HashMap<String,VarType> keyToTypeMap;
     OadsOmeMetadata _oadsMd;
     OadsMetadataDocumentType _oadsDoc;
 //    Element _xmlRoot;
     
+    static final Logger logger = LogManager.getLogger(OadsSocatUtils.class);
 
     public OadsSocatUtils(OadsOmeMetadata oadsMetadata) {
         _oadsMd = oadsMetadata;
@@ -304,8 +299,20 @@ public class OadsSocatUtils { // extends DocumentHandler {
      *
      * @return guessed type of this variable
      */
-    public VarType getVarTypeFromColumnName(String colName) {
+    static public VarType getVarTypeFromColumnName(Co2Socat socatVar) { // String colName) {
+        String colName = socatVar.getDatasetVarName();
+        return getVarTypeFromColumnName(colName);
+    }
+    static public VarType getVarTypeFromColumnName(String colName) {
+        if ( StringUtils.emptyOrNull(colName)) {
+        	logger.warn("colName is " + ( colName == null ? "NULL" : "empty"));
+        	return VarType.OTHER;
+        }
         String key = STRIP_PATTERN.matcher(colName.toUpperCase()).replaceAll("").toLowerCase();
+        if ( StringUtils.emptyOrNull(key)) {
+        	logger.warn("VarType key is " + ( key == null ? "NULL" : "empty"));
+        	return VarType.OTHER;
+        }
         VarType type = keyToTypeMap.get(key);
         if ( type == null )
             type = VarType.OTHER;
@@ -324,7 +331,7 @@ public class OadsSocatUtils { // extends DocumentHandler {
         Platform platform = getPlatform(misc.getDatasetId());
         mdata.setPlatform(platform);
         mdata.setCoverage(getCoverage());
-        mdata.setVariables(getVariables(platform.getPlatformType()));
+        mdata.setVariables(new GetVariables(_oadsMd, "surface underway").getVariables()); // XXX
         mdata.setInstruments(getInstruments());
         return mdata;
     }
@@ -345,7 +352,22 @@ public class OadsSocatUtils { // extends DocumentHandler {
         info.setSectionName(getFirst(_oadsDoc.getSections())); // getElementText(null, SECTION_ELEMENT_NAME));
 
         // Funding information all glummed together in CDIAC XML - stick under agency name
-        info.setFundingAgency(getFunding()); // getElementText(null, FUNDING_INFO_ELEMENT_NAME));
+        List<FundingSourceType>fundings = _oadsDoc.getFundingInfo();
+        if ( fundings != null && fundings.size() > 0 ) {
+//        	if ( fundings.size() > 1 ) {
+//        		System.out.println("Warning: Multiple fundings for expocode " + expocode);
+//        	}
+        	for (FundingSourceType funding : fundings) {
+	        	info.setFundingAgency(funding.getAgency());
+	        	info.setFundingTitle(funding.getTitle());
+	        	String fundingId = funding.getIdentifier();
+	        	if ( fundingId != null && !StringUtils.emptyOrNull(fundingId)) {
+			    	info.setFundingId(fundingId);
+	        	}
+        	}
+        } else {
+	        info.setFundingAgency("N/A"); // getElementText(null, FUNDING_INFO_ELEMENT_NAME));
+        }
 
 //        ArrayList<Datestamp> history = new ArrayList<Datestamp>();
 //        Datestamp stamp = getDatestamp(getElementText(null, INITIAL_SUBMISSION_ELEMENT_NAME));
@@ -401,7 +423,6 @@ public class OadsSocatUtils { // extends DocumentHandler {
 
     /**
      * @return
-     */
     private String getFunding() {
         StringBuilder fundingStr = new StringBuilder();
         List<FundingSourceType> fundings = _oadsDoc.getFundingInfo();
@@ -420,6 +441,7 @@ public class OadsSocatUtils { // extends DocumentHandler {
         }
         return fundingStr.toString();
     }
+     */
 
     /**
      * @param stringList
@@ -475,11 +497,11 @@ public class OadsSocatUtils { // extends DocumentHandler {
         asPerson.setPhone(contactInfo.getPhone());
         asPerson.setEmail(contactInfo.getEmail());
         
-        List<TypedIdentifierType> ids = forPerson.getIdentifier();
+        List<PersonIdentifierType> ids = forPerson.getIdentifier();
         if ( ids  != null && !ids.isEmpty()) {
-            TypedIdentifierType id = ids.get(0);
+            PersonIdentifierType id = ids.get(0);
             asPerson.setId(id.getValue());
-            asPerson.setIdType(id.getType());
+            asPerson.setIdType(id.getType().name());
         }
         
         
@@ -527,14 +549,16 @@ public class OadsSocatUtils { // extends DocumentHandler {
     private Coverage getCoverage() {
         Coverage coverage = new Coverage();
 
-        coverage.setWesternLongitude(
-                DocumentHandler.getNumericString(String.valueOf(_oadsMd.getWesternLongitude()), Coverage.LONGITUDE_UNITS)); // getElementText(null, WEST_BOUND_ELEMENT_NAME), Coverage.LONGITUDE_UNITS));
-        coverage.setEasternLongitude(
-                DocumentHandler.getNumericString(String.valueOf(_oadsMd.getEasternLongitude()), Coverage.LONGITUDE_UNITS)); // getElementText(null, EAST_BOUND_ELEMENT_NAME), Coverage.LONGITUDE_UNITS));
-        coverage.setSouthernLatitude(
-                DocumentHandler.getNumericString(String.valueOf(_oadsMd.getSouthernLatitude()), Coverage.LATITUDE_UNITS)); // getElementText(null, SOUTH_BOUND_ELEMENT_NAME), Coverage.LATITUDE_UNITS));
-        coverage.setNorthernLatitude(
-                DocumentHandler.getNumericString(String.valueOf(_oadsMd.getNorthernLatitude()), Coverage.LATITUDE_UNITS)); // getElementText(null, NORTH_BOUND_ELEMENT_NAME), Coverage.LATITUDE_UNITS));
+        if ( _oadsMd.getWesternLongitude() != null ) {
+            coverage.setWesternLongitude(
+                    DocumentHandler.getNumericString(String.valueOf(_oadsMd.getWesternLongitude()), Coverage.LONGITUDE_UNITS)); // getElementText(null, WEST_BOUND_ELEMENT_NAME), Coverage.LONGITUDE_UNITS));
+            coverage.setEasternLongitude(
+                    DocumentHandler.getNumericString(String.valueOf(_oadsMd.getEasternLongitude()), Coverage.LONGITUDE_UNITS)); // getElementText(null, EAST_BOUND_ELEMENT_NAME), Coverage.LONGITUDE_UNITS));
+            coverage.setSouthernLatitude(
+                    DocumentHandler.getNumericString(String.valueOf(_oadsMd.getSouthernLatitude()), Coverage.LATITUDE_UNITS)); // getElementText(null, SOUTH_BOUND_ELEMENT_NAME), Coverage.LATITUDE_UNITS));
+            coverage.setNorthernLatitude(
+                    DocumentHandler.getNumericString(String.valueOf(_oadsMd.getNorthernLatitude()), Coverage.LATITUDE_UNITS)); // getElementText(null, NORTH_BOUND_ELEMENT_NAME), Coverage.LATITUDE_UNITS));
+        } // else if ( _oads.get)
 
         // CDIAC only has date stamps - use earliest and latest time of those days; should be reset from data
         Datestamp timestamp = Datestamp.fromUTC(new Date((long)(_oadsMd.getDataStartTime().doubleValue()*1000))); // getElementText(null, TEMP_START_DATE_ELEMENT_NAME));
@@ -562,451 +586,8 @@ public class OadsSocatUtils { // extends DocumentHandler {
     /**
      * @param platformType
      *         use to set the observation type (Mooring -> "Time Series"; othewise "Surface Underway")
+     *  REMOVED GET_VARIABLES
      */
-    private ArrayList<Variable> getVariables(PlatformType platformType) {
-        ArrayList<Variable> varList = new ArrayList<Variable>();
-        ArrayList<Integer> co2WaterVarIndices = new ArrayList<Integer>();
-        ArrayList<Integer> co2AtmVarIndices = new ArrayList<Integer>();
-        String woceCO2WaterVarNames = null;
-        String woceCO2AtmVarNames = null;
-        int k = 0;
-//        for (Element varElem : getElementList(null, VARIABLE_ELEMENT_NAME)) {
-        for (BaseVariableType baseVar : _oadsMd.getOadsDocument().getVariables()) {
-            Variable var = new Variable();
-            String colName = baseVar.getDatasetVarName(); // (varElem, VARIABLES_NAME_ELEMENT_NAME);
-            var.setColName(colName);
-            var.setFullName(baseVar.getFullName()); // (varElem, VARIABLES_DESCRIPTION_ELEMENT_NAME));
-            var.setVarUnit(baseVar.getUnits()); // getElementText(varElem, VARIABLES_UNIT_OF_VARIABLE_ELEMENT_NAME));
-
-    // XXX  A lot of XXX stuff would have been put in Detailed Sampling and Analyzing Information (addlInfo).
-            VarType type = getVarTypeFromColumnName(colName);
-            switch ( type ) {
-                case OTHER:
-                    break;
-                case FCO2_WATER_EQU:
-                case PCO2_WATER_EQU:
-                case XCO2_WATER_EQU:
-                case FCO2_WATER_SST:
-                case PCO2_WATER_SST:
-                case XCO2_WATER_SST: {
-                    if ( ! (baseVar instanceof Co2Socat)) {
-                        throw new IllegalStateException("baseVar is not Co2Socat: " + baseVar);
-                    }
-                    Co2Socat co2Var = (Co2Socat)baseVar;
-                    co2WaterVarIndices.add(k);
-                    AquGasConc co2Water = new AquGasConc(var);
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    if ( type == FCO2_WATER_EQU ||
-                         type == PCO2_WATER_EQU ||   
-                         type == XCO2_WATER_EQU) {
-                        co2Water.setReportTemperature("equilibrator temperature");
-                    } else {
-                        co2Water.setReportTemperature("SST"); 
-                    }
-                    co2Water.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    co2Water.setInstrumentNames(Arrays.asList("Equilibrator", "CO2 Sensor"));
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        co2Water.setObserveType("Time Series");
-                    else
-                        co2Water.setObserveType("Surface Underway");
-                    String strVal = co2Var.getUncertainty(); // CO2_WATER_UNC_ELEMENT_NAME
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        co2Water.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-                    strVal = co2Var.getGasDetector().getResolution(); // CO2_WATER_RES_ELEMENT_NAME
-                    numStr = DocumentHandler.getNumericString(strVal, null); 
-                    if ( numStr.isValid() )
-                        co2Water.setPrecision(numStr);
-                    else
-                        addnInfo.add("Precision/Resolution: " + strVal);
-                    strVal = co2Var.getStandardization().getFrequency(); // CO2_FREQUENCY_ELEMENT_NAME);
-                    if ( !(strVal == null || strVal.isEmpty() ))
-                        addnInfo.add("Frequency: " + strVal);
-                    co2Water.setMethodReference(co2Var.getMethodReference()); // METHOD_REFS_ELEMENT_NAME));
-                    if ( co2Var.getCalculationMethod() != null && co2Var.getCalculationMethod().getDescription() != null ) {
-                        co2Water.setMethodDescription(co2Var.getCalculationMethod().getDescription());
-                    } else {
-                        if ( co2Var.getDatasetVarName().toLowerCase().contains("fco2")) {
-                            if ( co2Var.getCalculationMethodForFCO2() != null ) {
-                                 co2Water.setMethodDescription(co2Var.getCalculationMethodForFCO2());
-                            }
-                        } else if ( co2Var.getCalculationMethodForPCO2() != null ) {
-                             co2Water.setMethodDescription(co2Var.getCalculationMethodForPCO2());
-                        }
-                    }
-                    co2Water.setSamplingLocation(co2Var.getLocationSeawaterIntake()); // INTAKE_LOCATION_ELEMENT_NAME));
-                    co2Water.setSamplingElevation(
-                            "Sampling Depth: " + co2Var.getDepthSeawaterIntake()); // INTAKE_DEPTH_ELEMENT_NAME));
-                    co2Water.setDryingMethod(co2Var.getCo2GasDryingMethod()); // DRYING_METHOD_ELEMENT_NAME));
-                    // XXX  Not clear which OADS element this would be.
-//                    strVal = getElementText(null, DETAILS_OF_CO2_SENSING_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Details of CO2 Sensing: " + strVal);
-                    co2Water.setAddnInfo(addnInfo);
-                    var = co2Water;
-                    break;
-                }
-                // The only differences here are the name of the variable (not the type)
-                // and the ReportTemperature.
-//                case FCO2_WATER_SST:
-//                case PCO2_WATER_SST:
-//                case XCO2_WATER_SST: {
-//                    co2WaterVarIndices.add(k);
-//                    AquGasConc co2WaterSst = new AquGasConc(var);
-//                    ArrayList<String> addnInfo = new ArrayList<String>();
-//                    co2WaterSst.setReportTemperature("SST"); // <<<
-//                    co2WaterSst.setMeasureMethod(MethodType.MEASURED_INSITU);
-//                    co2WaterSst.setInstrumentNames(Arrays.asList("Equilibrator", "CO2 Sensor"));
-//                    if ( PlatformType.MOORING.equals(platformType) )
-//                        co2WaterSst.setObserveType("Time Series");
-//                    else
-//                        co2WaterSst.setObserveType("Surface Underway");
-//                    String strVal = getElementText(null, CO2_WATER_UNC_ELEMENT_NAME);
-//                    NumericString numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        co2WaterSst.setAccuracy(numStr);
-//                    else
-//                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-//                    strVal = getElementText(null, CO2_WATER_RES_ELEMENT_NAME);
-//                    numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        co2WaterSst.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    strVal = getElementText(null, CO2_FREQUENCY_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Frequency: " + strVal);
-//                    co2WaterSst.setMethodReference(getElementText(null, METHOD_REFS_ELEMENT_NAME));
-//                    co2WaterSst.setMethodDescription(getElementText(null, CO2_MEASUREMENT_METHOD_ELEMENT_NAME));
-//                    co2WaterSst.setSamplingLocation(getElementText(null, INTAKE_LOCATION_ELEMENT_NAME));
-//                    co2WaterSst.setSamplingElevation(
-//                            "Sampling Depth: " + getElementText(null, INTAKE_DEPTH_ELEMENT_NAME));
-//                    co2WaterSst.setDryingMethod(getElementText(null, DRYING_METHOD_ELEMENT_NAME));
-//                    strVal = getElementText(null, DETAILS_OF_CO2_SENSING_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Details of CO2 Sensing: " + strVal);
-//                    co2WaterSst.setAddnInfo(addnInfo);
-//                    var = co2WaterSst;
-//                    break;
-//                }
-                case FCO2_ATM_ACTUAL:
-                case PCO2_ATM_ACTUAL:
-                case XCO2_ATM_ACTUAL: 
-                case FCO2_ATM_INTERP:
-                case PCO2_ATM_INTERP:
-                case XCO2_ATM_INTERP: {
-                    if ( ! (baseVar instanceof Co2Socat)) {
-                        throw new IllegalStateException("baseVar is not Co2Socat: " + baseVar);
-                    }
-                    Co2Socat co2Var = (Co2Socat)baseVar;
-                    co2AtmVarIndices.add(k);
-                    GasConc co2Atm = new GasConc(var); // <<<
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    if ( type == FCO2_ATM_ACTUAL ||
-                         type == PCO2_ATM_ACTUAL ||
-                         type == XCO2_ATM_ACTUAL ) {
-                        co2Atm.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    } else {
-                        co2Atm.setMeasureMethod(MethodType.COMPUTED); // <<<<
-                    }
-                    co2Atm.setInstrumentNames(Collections.singletonList("CO2 Sensor")); 
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        co2Atm.setObserveType("Time Series");
-                    else
-                        co2Atm.setObserveType("Surface Underway");
-                    String strVal = co2Var.getUncertainty(); // CO2_AIR_UNC_ELEMENT_NAME); 
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        co2Atm.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-                    GasDetectorType gassy = co2Var.getGasDetector();
-                    if ( gassy != null ) {
-                        strVal = gassy.getResolution(); // CO2_AIR_RES_ELEMENT_NAME); 
-                        numStr = DocumentHandler.getNumericString(strVal, null);
-                        if ( numStr.isValid() )
-                            co2Atm.setPrecision(numStr);
-                        else
-                            addnInfo.add("Precision/Resolution: " + strVal);
-                    }
-                    co2Atm.setMethodReference(co2Var.getMethodReference()); // METHOD_REFS_ELEMENT_NAME));
-                    if ( co2Var.getCalculationMethod() != null ) {
-                        co2Atm.setMethodDescription(co2Var.getCalculationMethod().getDescription());
-                    }
-//                    co2Atm.setMethodDescription(co2Var.getMethodReference());
-//                    co2Atm.setMethodDescription(getElementText(null, CO2_MEASUREMENT_METHOD_ELEMENT_NAME)); // XXX See above
-// XXX                   co2AtmActual.setSamplingLocation(co2Var.getLocationSeawaterIntake()); // XXX ??? MARINE_AIR_LOCATION_ELEMENT_NAME));
-                    co2Atm.setDryingMethod(co2Var.getCo2GasDryingMethod()); // XXX ??? MARINE_AIR_DRYING_ELEMENT_NAME));
-                    // XXX
-//                    strVal = getElementText(null, DETAILS_OF_CO2_SENSING_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Details of CO2 Sensing: " + strVal);
-                    // XXX
-//                    strVal = getElementText(null, MARINE_AIR_MEASUREMENT_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Measurement: " + strVal);
-                    co2Atm.setAddnInfo(addnInfo);
-                    var = co2Atm;
-                    break;
-                }
-                // XXX This is the same except for "computed" vs in-situ
-//                case FCO2_ATM_INTERP:
-//                case PCO2_ATM_INTERP:
-//                case XCO2_ATM_INTERP: {
-//                    if ( ! (baseVar instanceof Co2Socat)) {
-//                        throw new IllegalStateException("baseVar is not Co2Socat: " + baseVar);
-//                    }
-//                    Co2Socat co2Var = (Co2Socat)baseVar;
-//                    co2AtmVarIndices.add(k);
-//                    GasConc co2AtmInterp = new GasConc(var);
-//                    ArrayList<String> addnInfo = new ArrayList<String>();
-//                    co2AtmInterp.setMeasureMethod(MethodType.COMPUTED); // <<<<
-//                    co2AtmInterp.setInstrumentNames(Collections.singletonList("CO2 Sensor"));
-//                    if ( PlatformType.MOORING.equals(platformType) )
-//                        co2AtmInterp.setObserveType("Time Series");
-//                    else
-//                        co2AtmInterp.setObserveType("Surface Underway");
-//                    String strVal = getElementText(null, CO2_AIR_UNC_ELEMENT_NAME);
-//                    NumericString numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        co2AtmInterp.setAccuracy(numStr);
-//                    else
-//                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-//                    strVal = getElementText(null, CO2_AIR_RES_ELEMENT_NAME);
-//                    numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        co2AtmInterp.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    co2AtmInterp.setMethodReference(getElementText(null, METHOD_REFS_ELEMENT_NAME));
-//                    co2AtmInterp.setMethodDescription(getElementText(null, CO2_MEASUREMENT_METHOD_ELEMENT_NAME));
-//                    co2AtmInterp.setSamplingLocation(getElementText(null, MARINE_AIR_LOCATION_ELEMENT_NAME));
-//                    co2AtmInterp.setDryingMethod(getElementText(null, MARINE_AIR_DRYING_ELEMENT_NAME));
-//                    strVal = getElementText(null, DETAILS_OF_CO2_SENSING_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Details of CO2 Sensing: " + strVal);
-//                    strVal = getElementText(null, MARINE_AIR_MEASUREMENT_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        addnInfo.add("Measurement: " + strVal);
-//                    co2AtmInterp.setAddnInfo(addnInfo);
-//                    var = co2AtmInterp;
-//                    break;
-//                }
-                case SEA_SURFACE_TEMPERATURE: {
-                    BaseVariableType temp = baseVar;
-                    Temperature sst = new Temperature(var);
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    sst.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    sst.setInstrumentNames(Collections.singletonList("Water Temperature Sensor"));
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        sst.setObserveType("Time Series");
-                    else
-                        sst.setObserveType("Surface Underway");
-                    String strVal = temp.getUncertainty(); // SST_ACCURACY_ELEMENT_NAME);
-                    // XXX ??? Should have been sorted out in the CDIAC -> OCADS translation. 
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, SST_ACCURACY_DEGC_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, SST_UNCERTAINTY_ELEMENT_NAME);
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        sst.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-                    // XXX  A lot of this stuff would be in additional Info.
-//                    strVal = getElementText(null, SST_PRECISION_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, SST_PRECISION_DEGC_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, SST_RESOLUTION_ELEMENT_NAME);
-//                    numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        sst.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    sst.setSamplingLocation(getElementText(null, SST_LOCATION_ELEMENT_NAME));
-                    sst.setAddnInfo(addnInfo);
-                    var = sst;
-                    break;
-                }
-                case EQUILIBRATOR_TEMPERATURE: { // XXX ??? This needs to move into CO2 section
-                    BaseVariableType temp = baseVar;
-                    Temperature tequ = new Temperature(var);
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    tequ.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    tequ.setInstrumentNames(Collections.singletonList("Equilibrator Temperature Sensor"));
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        tequ.setObserveType("Time Series");
-                    else
-                        tequ.setObserveType("Surface Underway");
-                    String strVal = temp.getUncertainty(); // EQT_ACCURACY_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQT_ACCURACY_DEGC_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQT_UNCERTAINTY_ELEMENT_NAME);
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        tequ.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-                    // XXX
-//                    strVal = getElementText(null, EQT_PRECISION_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQT_PRECISION_DEGC_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQT_RESOLUTION_ELEMENT_NAME);
-//                    numStr = DocumentHandler.getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        tequ.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    tequ.setSamplingLocation(getElementText(null, EQT_LOCATION_ELEMENT_NAME));
-                    tequ.setAddnInfo(addnInfo);
-                    var = tequ;
-                    break;
-                }
-                case SEA_LEVEL_PRESSURE: {
-                    BaseVariableType pres = (BaseVariableType)baseVar;
-                    AirPressure slp = new AirPressure(var);
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    slp.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    slp.setInstrumentNames(Collections.singletonList("Atmospheric Pressure Sensor"));
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        slp.setObserveType("Time Series");
-                    else
-                        slp.setObserveType("Surface Underway");
-                    String strVal = pres.getUncertainty(); // ATM_ACCURACY_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, ATM_ACCURACY_HPA_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, ATM_UNCERTAINTY_ELEMENT_NAME);
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        slp.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-                    // XXX
-//                    strVal = getElementText(null, ATM_PRECISION_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, ATM_PRECISION_HPA_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, ATM_RESOLUTION_ELEMENT_NAME);
-//                    numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        slp.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    slp.setSamplingLocation(getElementText(null, ATM_LOCATION_ELEMENT_NAME));
-//                    strVal = getElementText(null, ATM_NORMALIZED_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        slp.setPressureCorrection("Normalized: " + strVal);
-                    slp.setAddnInfo(addnInfo);
-                    var = slp;
-                    break;
-                }
-                case EQUILIBRATOR_PRESSURE: { // XXX ??? This needs to move into CO2 section
-                    BaseVariableType equPres = (BaseVariableType)baseVar;
-                    AirPressure pequ = new AirPressure(var);
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    pequ.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    pequ.setInstrumentNames(Collections.singletonList("Equilibrator Pressure Sensor"));
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        pequ.setObserveType("Time Series");
-                    else
-                        pequ.setObserveType("Surface Underway");
-                    String strVal = equPres.getUncertainty(); // (null, EQP_ACCURACY_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQP_ACCURACY_HPA_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQP_UNCERTAINTY_ELEMENT_NAME);
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        pequ.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-//                    strVal = getElementText(null, EQP_PRECISION_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQP_PRECISION_HPA_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, EQP_RESOLUTION_ELEMENT_NAME);
-//                    numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        pequ.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    pequ.setSamplingLocation(getElementText(null, EQP_LOCATION_ELEMENT_NAME));
-//                    strVal = getElementText(null, EQP_NORMALIZED_ELEMENT_NAME);
-//                    if ( !strVal.isEmpty() )
-//                        pequ.setPressureCorrection("Normalized: " + strVal);
-                    pequ.setAddnInfo(addnInfo);
-                    var = pequ;
-                    break;
-                }
-                case SALINITY: {
-                    BaseVariableType salt = (BaseVariableType)baseVar;
-                    DataVar sal = new DataVar(var);
-                    ArrayList<String> addnInfo = new ArrayList<String>();
-                    sal.setMeasureMethod(MethodType.MEASURED_INSITU);
-                    sal.setInstrumentNames(Collections.singletonList("Salinity Sensor"));
-                    if ( PlatformType.MOORING.equals(platformType) )
-                        sal.setObserveType("Time Series");
-                    else
-                        sal.setObserveType("Surface Underway");
-                    String strVal = salt.getUncertainty(); // SSS_ACCURACY_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, SSS_UNCERTAINTY_ELEMENT_NAME);
-                    NumericString numStr = DocumentHandler.getNumericString(strVal, null);
-                    if ( numStr.isValid() )
-                        sal.setAccuracy(numStr);
-                    else
-                        addnInfo.add("Accuracy/Uncertainty: " + strVal);
-//                    strVal = getElementText(null, SSS_PRECISION_ELEMENT_NAME);
-//                    if ( strVal.isEmpty() )
-//                        strVal = getElementText(null, SSS_RESOLUTION_ELEMENT_NAME);
-//                    numStr = getNumericString(strVal, null);
-//                    if ( numStr.isValid() )
-//                        sal.setPrecision(numStr);
-//                    else
-//                        addnInfo.add("Precision/Resolution: " + strVal);
-//                    sal.setSamplingLocation(getElementText(null, SSS_LOCATION_ELEMENT_NAME));
-                    var = sal;
-                    break;
-                }
-                case WOCE_CO2_WATER:
-                    if ( woceCO2WaterVarNames == null )
-                        woceCO2WaterVarNames = colName;
-                    else
-                        woceCO2WaterVarNames += ", " + colName;
-                    break;
-                case WOCE_CO2_ATM:
-                    if ( woceCO2AtmVarNames == null )
-                        woceCO2AtmVarNames = colName;
-                    else
-                        woceCO2AtmVarNames += ", " + colName;
-                    break;
-                default:
-                    throw new RuntimeException("Unexpected VarType of " + type);
-            }
-
-            varList.add(var);
-            k++;
-        }
-        // Mention any WOCE flags
-        if ( woceCO2WaterVarNames != null ) {
-            for (int idx : co2WaterVarIndices) {
-                varList.get(idx).setFlagColName(woceCO2WaterVarNames);
-            }
-        }
-        if ( woceCO2AtmVarNames != null ) {
-            for (int idx : co2AtmVarIndices) {
-                varList.get(idx).setFlagColName(woceCO2AtmVarNames);
-            }
-        }
-
-        return varList;
-    }
 
     /**
      * Pattern for equilibrator chamber volume descriptions.
@@ -1053,6 +634,7 @@ public class OadsSocatUtils { // extends DocumentHandler {
             );
 
     List<VarType>EQU_VARS = Arrays.asList(new VarType[] {
+            CO2_COMMON, // OADS type
             FCO2_WATER_EQU,
             FCO2_WATER_SST,
             PCO2_WATER_EQU,
@@ -1070,10 +652,19 @@ public class OadsSocatUtils { // extends DocumentHandler {
         List<Co2Socat> co2Vars = getCo2Vars();
         Co2Socat equVar = null;
         for (Co2Socat co2var : co2Vars) {
-            VarType type = getVarTypeFromColumnName(co2var.getDatasetVarName());
-            if ( EQU_VARS.contains(type)) {
-                equVar = co2var;
+            if ( co2var.getEquilibrator() != null ) {
+            	equVar = co2var;
                 break;
+            } else {
+                VarType type = getVarTypeFromColumnName(co2var); // .getDatasetVarName());
+                if ( type == null ) {
+                    logger.info("VarType not found for : " + co2var);
+                    continue;
+                }
+                if ( EQU_VARS.contains(type)) {
+                    equVar = co2var;
+                    break;
+                }
             }
         }
         if  ( equVar == null ) {
@@ -1081,6 +672,7 @@ public class OadsSocatUtils { // extends DocumentHandler {
         }
         
         EquilibratorType equ = equVar.getEquilibrator();
+        if ( equ != null ) {
         Equilibrator equilibrator = new Equilibrator();
         equilibrator.setName("Equilibrator");
         // equilibrator.setId(id); - not specified
@@ -1093,18 +685,22 @@ public class OadsSocatUtils { // extends DocumentHandler {
                 "Equilibrator Pressure Sensor"
         ));
 
-        equilibrator.setEquilibratorType(equ.getType()); //  EQUI_TYPE_ELEMENT_NAME));
+        equilibrator.setEquilibratorType(equ.getClazz() + ":" + equ.getType()); //  EQUI_TYPE_ELEMENT_NAME));
         String volumeDesc = equ.getVolume(); // EQUI_VOLUME_ELEMENT_NAME);
-        Matcher matcher = AOML_VOLUME_DESCRIPTION_PATTERN.matcher(volumeDesc);
-        if ( !matcher.matches() ) {
-            matcher = ALT_AOML_VOLUME_DESCRIPTION_PATTERN.matcher(volumeDesc);
-        }
-        if ( matcher.matches()) {
-            equilibrator.setChamberVol(matcher.group(1) + " L");
-            equilibrator.setChamberWaterVol(matcher.group(2) + " L");
-            equilibrator.setChamberGasVol(matcher.group(3) + " L");
+        if ( !StringUtils.emptyOrNull(volumeDesc)) {
+            Matcher matcher = AOML_VOLUME_DESCRIPTION_PATTERN.matcher(volumeDesc);
+            if ( !matcher.matches() ) {
+                matcher = ALT_AOML_VOLUME_DESCRIPTION_PATTERN.matcher(volumeDesc);
+            }
+            if ( matcher.matches()) {
+                equilibrator.setChamberVol(matcher.group(1) + " L");
+                equilibrator.setChamberWaterVol(matcher.group(2) + " L");
+                equilibrator.setChamberGasVol(matcher.group(3) + " L");
+            } else {
+                equilibrator.setChamberVol(volumeDesc);
+            }
         } else {
-            equilibrator.setChamberVol(volumeDesc);
+        	equilibrator.setChamberVol("");
         }
         equilibrator.setWaterFlowRate(equ.getWaterFlowRate()); //  WATER_FLOW_RATE_ELEMENT_NAME));
         equilibrator.setGasFlowRate(equ.getGasFlowRate()); // GAS_FLOW_RATE_ELEMENT_NAME));
@@ -1113,6 +709,9 @@ public class OadsSocatUtils { // extends DocumentHandler {
 //        equilibrator.setAddnInfo(getListOfLines(getElementText(null, EQUI_ADDITIONAL_INFO_ELEMENT_NAME)));
 
         instruments.add(equilibrator);
+        } else {
+        	logger.info("No equilibrator found for CO2 var " + equVar.getDatasetVarName());
+        }
 
         GasSensor co2Sensor = null;
         GasDetectorType gas = equVar.getGasDetector();
@@ -1163,17 +762,25 @@ public class OadsSocatUtils { // extends DocumentHandler {
         List<StandardGasType> stdGases = std.getStandardGas();
         ArrayList<CalibrationGas> gasList = new ArrayList<CalibrationGas>(stdGases.size());
         int num = 0;
+        StandardGasType gas0 = stdGases.size() > 0 ? stdGases.get(0) : null;
+        String manuf0 = gas0.getManufacturer();
+        if ( StringUtils.emptyOrNull(manuf0)) { manuf0 = "N/A"; }
         for (StandardGasType stdGas : stdGases) {
             num += 1;
-            String id = "N/A";
+            String id = stdGas.getId();
             String supplier = stdGas.getManufacturer();
-            if ( supplier.indexOf("from") >= 0 ) {
-                String[] parts = supplier.split("from");
-                id = parts[0].trim();
+            if ( StringUtils.emptyOrNull(supplier)) {
+            	supplier = manuf0;
+            }
+            if ( supplier.indexOf("from") >= 0  || supplier.indexOf("by") >= 0 ) {
+                String[] parts = supplier.split("from|by");
+                if ( id == null ) 
+                	id = parts[0].trim();
                 supplier = parts[1].trim();
             }
+            if ( StringUtils.emptyOrNull(id)) { id = "N/A"; }
             String concStr = stdGas.getConcentration();
-            String accStr = stdGas.getUncertainty();
+            String uncStr = stdGas.getUncertainty();
             String useFreq = getFrequency(std.getFrequency(), num, id);
             List<String[]> concs = new ArrayList<>();
             String sep = null;
@@ -1197,34 +804,36 @@ public class OadsSocatUtils { // extends DocumentHandler {
                     }
                     for (String[] conky : concs) {
                         try {
-                            gasList.add(new CalibrationGas(conky[0], "CO2", supplier, conky[1], accStr, useFreq));
+                            gasList.add(new CalibrationGas(conky[0], "CO2", supplier, conky[1], uncStr, useFreq));
                         } catch (Exception ex) {
                             System.err.println("Failed to add calibration gas : " + ex.getMessage());
                             System.err.println(" - supplier: " + supplier);
                             System.err.println(" - concentration: " + concStr);
-                            System.err.println(" - accuracy: " + accStr);
+                            System.err.println(" - accuracy: " + uncStr);
                             ex.printStackTrace();
                         }
                     }
                 } else {
                     try {
-                        gasList.add(new CalibrationGas(id, "CO2", supplier, concStr, accStr, useFreq));
+                        gasList.add(new CalibrationGas(id, "CO2", supplier, concStr, uncStr, useFreq));
                     } catch (Exception ex) {
                         System.err.println("Failed to add calibration gas : " + ex.getMessage());
                         System.err.println(" - supplier: " + supplier);
                         System.err.println(" - concentration: " + concStr);
-                        System.err.println(" - accuracy: " + accStr);
+                        System.err.println(" - accuracy: " + uncStr);
                         ex.printStackTrace();
                     }
                 }
             } else {
-                System.out.println("No calibration gases found."); // XXX Somehow need to trap these messages.
-                if ( accStr != null || useFreq != null ) {
-                    System.out.println("WARNING: accuracy string " + accStr + 
+                System.out.println("WARNING: No concentration found for gas #" + num); // XXX Somehow need to trap these messages.
+                if ( uncStr != null || useFreq != null ) {
+                    System.out.println("WARNING: accuracy string " + uncStr + 
                                        ", or useFreq " + useFreq + " found without concentration!");
                 }
             }
         }
+        if ( gasList.size() == 0)
+            System.out.println("WARNING: No calibration gases found."); // XXX Somehow need to trap these messages.
         /*
         for (String gasInfo : calGasInfoList) {
             String id = "";
@@ -1276,7 +885,7 @@ public class OadsSocatUtils { // extends DocumentHandler {
         }
         instruments.add(co2Sensor);
 
-        /* XXX NEED TOO DO THIS ?
+        /* XXX NEED TO DO THIS ?
         TemperatureSensor sstSensor = new TemperatureSensor();
         sstSensor.setName("Water Temperature Sensor");
         sstSensor.setManufacturer(getElementText(null, SST_MANUFACTURER_ELEMENT_NAME));
@@ -1373,7 +982,9 @@ public class OadsSocatUtils { // extends DocumentHandler {
                 freq = end > 0 ?
                         freqString.substring(start, end) :
                         freqString.substring(start);
-            } 
+            } else {
+            	freq = freqString;
+            }
         }
         return freq.trim();
     }

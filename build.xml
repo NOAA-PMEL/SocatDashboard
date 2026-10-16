@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project name="socatuploaddashboard" default="all">
   
+  <presetdef name="javac">
+    <javac includeantruntime="false" />
+  </presetdef>
   
   <property file="build.properties"/>
   <!-- Uncomment the following property if no tests compilation is needed -->
@@ -101,7 +104,7 @@
   </path>
   
   <path id="library.gwt-user.classpath">
-    <pathelement location="${basedir}/../../gwt-2.8.2/gwt-user.jar"/>
+	  <pathelement location="${gwt.sdk.home}/gwt-user.jar"/>
   </path>
   
   <path id="library.javax.mail-1.6.1.classpath">
@@ -121,30 +124,41 @@
     <pathelement location="${path.variable.maven_repository}/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar"/>
   </path>
   
-  <path id="library.log4j-api-2.11.0.classpath">
-    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-api-2.11.0.jar"/>
+  <path id="library.log4j-api-2.17.1.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-api-2.17.1.jar"/>
   </path>
   
-  <path id="library.log4j-core-2.11.0.classpath">
-    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-core-2.11.0.jar"/>
+  <path id="library.log4j-core-2.17.1.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-core-2.17.1.jar"/>
   </path>
   
-  <path id="library.log4j-slf4j-impl-2.11.0.classpath">
-    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-slf4j-impl-2.11.0.jar"/>
+  <path id="library.log4j-slf4j-impl-2.17.1.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-slf4j-impl-2.17.1.jar"/>
   </path>
   
-  <path id="library.log4j-web-2.11.0.classpath">
-    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-web-2.11.0.jar"/>
+  <path id="library.log4j-web-2.17.1.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/log4j-web-2.17.1.jar"/>
   </path>
   
   <path id="library.mysql-connector-java-5.1.46.classpath">
     <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/mysql-connector-java-5.1.46.jar"/>
   </path>
-  
+  <path id="library.mysql-connector-j-8.0.32.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/mysql-connector-j-8.0.32.jar"/>
+  </path>
+
   <path id="library.netcdfall-4.6.11.classpath">
     <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/netcdfAll-4.6.11.jar"/>
   </path>
   
+  <path id="library.oads_v_a0.2.2s.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/oads_v_a0.2.2s.jar"/>
+  </path>
+
+  <path id="library.tws_util.classpath">
+    <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/tws_util.jar"/>
+  </path>
+
   <path id="library.sequence-library-1.0.3.classpath">
     <pathelement location="${basedir}/UploadDashboard/src/main/webapp/WEB-INF/lib/sequence-library-1.0.3.jar"/>
   </path>
@@ -268,7 +282,7 @@
       <fileset dir="${socatmetadata.output.dir}"/>
     </copy>
     <mkdir dir="${artifact.output.socatuploaddashboard:web_exploded}/WEB-INF/lib"/>
-    <copy file="${basedir}/../../gwt-2.8.2/gwt-servlet.jar" tofile="${artifact.output.socatuploaddashboard:web_exploded}/WEB-INF/lib/gwt-servlet.jar"/>
+	<copy file="${gwt.sdk.home}/gwt-servlet.jar" tofile="${artifact.output.socatuploaddashboard:web_exploded}/WEB-INF/lib/gwt-servlet.jar"/>
     <copy todir="${artifact.output.socatuploaddashboard:web_exploded}">
       <fileset dir="${gwt.compiler.output.uploaddashboard}"/>
     </copy>

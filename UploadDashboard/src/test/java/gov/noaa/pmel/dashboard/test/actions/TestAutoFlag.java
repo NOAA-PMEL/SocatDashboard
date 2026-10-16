@@ -27,7 +27,7 @@ public class TestAutoFlag {
      */
     public static void main(String[] args) {
         
-        String metadataFile = "";
+        String metadataFile = "/Users/kamb/oxy-work/OAPMetadataEditor.socat/58G220260316.xml";
         String datasetId = "";
         try {
             File xmlFile = new File(metadataFile);

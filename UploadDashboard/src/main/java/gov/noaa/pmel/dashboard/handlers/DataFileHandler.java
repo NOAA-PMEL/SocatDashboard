@@ -241,9 +241,12 @@ public class DataFileHandler extends VersionedFileHandler {
 				String datasetId = filename.substring(0, filename.lastIndexOf('.'));
 				DashboardDataset dd = getDatasetFromInfoFile(datasetId);
 				String datasetOwner = dd.getOwner();
+                String version = dd.getVersion();
 				String uploadFilename = dd.getUploadFilename();
 				if ( matchPattern.matcher(datasetOwner).matches() ||
-					 matchPattern.matcher(uploadFilename).matches()) {
+					 matchPattern.matcher(uploadFilename).matches() ||
+					 matchPattern.matcher(version).matches() ||
+					 version.startsWith(matchStr)) {
 					matchingIds.add(datasetId);
 				}
 			}

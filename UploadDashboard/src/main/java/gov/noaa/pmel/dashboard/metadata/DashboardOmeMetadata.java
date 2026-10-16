@@ -9,11 +9,21 @@ import gov.noaa.pmel.dashboard.shared.DashboardMetadata;
 import gov.noaa.pmel.dashboard.shared.DatasetQCStatus;
 
 import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.TimeZone;
+
+import org.jdom2.input.SAXBuilder;
+
+import org.apache.commons.io.FileUtils;
+import org.jdom2.Document;
+import org.jdom2.Element;
 
 /**
  * Class for OME metadata files (metadata files of well-known format containing user-provided values
@@ -40,6 +50,7 @@ public class DashboardOmeMetadata extends DashboardMetadata {
     }
 
     public /* XXX */ OmeMetadataInterface omeMData;
+    public OmeMetadataInterface getOmeMetadata() { return omeMData; }
 
     /**
      * Create from the contents of the OME metadata file specified.
@@ -436,6 +447,35 @@ public class DashboardOmeMetadata extends DashboardMetadata {
      */
     public DatasetQCStatus suggestedDatasetStatus(DashboardDataset dataset) throws IllegalArgumentException {
         return omeMData.suggestedDatasetStatus(this, dataset);
+    }
+
+    public static Class<? extends OmeMetadataInterface> getMetadataClass(File mdataFile) 
+    	throws IOException
+    {
+        return getMetadataClass(new FileReader(mdataFile));
+    }
+    
+    public static Class<? extends OmeMetadataInterface> getMetadataClass(Reader xmlReader) {
+        Class<? extends OmeMetadataInterface> mdataClass = null;
+        Document mdataDoc;
+        try {
+            mdataDoc = (new SAXBuilder()).build(xmlReader);
+            Element root = mdataDoc.getRootElement();
+            String name = root.getName().toLowerCase();
+            switch (name) {
+                case "x_tags":
+                    mdataClass = CdiacOmeMetadata.class;
+                    break;
+                case "oads_metadata":
+                    mdataClass = OadsOmeMetadata.class;
+                    break;
+                default:
+                    throw new IllegalStateException("Unknown metadata type: " + name);
+            }
+        } catch ( Exception ex ) {
+            throw new IllegalArgumentException(ex);
+        }
+        return mdataClass;
     }
 
 }

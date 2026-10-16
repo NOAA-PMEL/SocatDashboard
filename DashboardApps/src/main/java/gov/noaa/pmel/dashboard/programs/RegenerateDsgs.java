@@ -102,12 +102,17 @@ public class RegenerateDsgs {
 
         if ( updateIt ) {
             try {
+                DsgNcFile altNewFile = new DsgNcFile("regenerated/"+datasetId+".nc");
+                System.out.println("Wrting new dsg file: " + altNewFile.getAbsolutePath());
                 // Regenerate the DSG file with the updated metadata
-                fullDataDsg.createFromFileData(updatedMeta, dataVals, knownDataFileTypes);
+                altNewFile.createFromFileData(updatedMeta, dataVals, knownDataFileTypes);
+                // // // System.out.println("ReWrting dsg file: " + fullDataDsg.getAbsolutePath());
+                // // // fullDataDsg.createFromFileData(updatedMeta, dataVals, knownDataFileTypes);
                 // Call Ferret to add data variables
                 SocatTool tool = new SocatTool(ferretConfig);
                 ArrayList<String> scriptArgs = new ArrayList<String>(1);
-                scriptArgs.add(fullDataDsg.getPath());
+                // // // scriptArgs.add(fullDataDsg.getPath());
+                scriptArgs.add(altNewFile.getPath());
                 tool.init(scriptArgs, stdId, FerretConfig.Action.COMPUTE);
                 tool.run();
                 if ( tool.hasError() )

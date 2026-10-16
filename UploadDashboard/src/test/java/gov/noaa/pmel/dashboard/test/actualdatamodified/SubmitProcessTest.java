@@ -1,5 +1,7 @@
 package gov.noaa.pmel.dashboard.test.actualdatamodified;
 
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.OadsMetadataDocumentType;
+import gov.noaa.ncei.oads.xml.v_a0_2_2s.TypedStringType;
 import gov.noaa.pmel.dashboard.actions.DatasetChecker;
 import gov.noaa.pmel.dashboard.actions.DatasetSubmitter;
 import gov.noaa.pmel.dashboard.actions.OmePdfGenerator;
@@ -10,6 +12,8 @@ import gov.noaa.pmel.dashboard.handlers.DataFileHandler;
 import gov.noaa.pmel.dashboard.handlers.DatabaseRequestHandler;
 import gov.noaa.pmel.dashboard.handlers.DsgNcFileHandler;
 import gov.noaa.pmel.dashboard.handlers.MetadataFileHandler;
+import gov.noaa.pmel.dashboard.metadata.DashboardOmeMetadata;
+import gov.noaa.pmel.dashboard.metadata.OmeMetadataInterface;
 import gov.noaa.pmel.dashboard.qc.QCEvent;
 import gov.noaa.pmel.dashboard.server.DashboardConfigStore;
 import gov.noaa.pmel.dashboard.server.DashboardServerUtils;
@@ -20,6 +24,7 @@ import gov.noaa.pmel.dashboard.shared.DashboardMetadata;
 import gov.noaa.pmel.dashboard.shared.DashboardUtils;
 import gov.noaa.pmel.dashboard.shared.DataColumnType;
 import gov.noaa.pmel.dashboard.shared.DatasetQCStatus;
+import gov.noaa.pmel.oads.xml.a0_2_2.OadsXmlReader;
 import gov.noaa.pmel.tws.util.FileUtils;
 
 import org.junit.Test;
@@ -34,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
@@ -43,6 +49,15 @@ import static org.junit.Assert.fail;
  */
 public class SubmitProcessTest {
 
+    private static final String TEST_OME_EXPOCODE = "00KS20181110";
+    private static final String OADS_EXPOCODE = "33RR20220501"; // "33RO20150822"; // "33HH20220301"; // 
+    
+    // oap_metadata_33RO20150822.xml
+//    private static final String OADS_XML_FILE = "/Users/kamb/workspace/socat.PMEL/test-data/oap_metadata_33RO20150822.xml";
+//    private static final String OADS_XML_FILE = "/Users/kamb/workspace/socat.PMEL/dev_content/content/SocatUploadDashboard/MetadataDocs/33RO/33RO20150822/oap_metadata_33RO20150822.xml";
+    private static final String OADS_XML_FILE = "/Users/kamb/workspace/oa_dashboard_test_data/SOCAT/xtra/33RR20220501_A/33RR20220501/Metadata_SOCAT_Revelle.OADS.xml";
+    private static String EXPOCODE = null;
+    
     /**
      * Test for submitting a dataset with OME metadata
      */
@@ -50,13 +65,41 @@ public class SubmitProcessTest {
     public void testSubmitOadsProcess() {
         try {
             String oadsXml = readOadsXml(OADS_XML_FILE);
-            submitProcess(oadsXml, OADS_EXPOCODE, false);
+            OadsMetadataDocumentType oads = OadsXmlReader.read(oadsXml);
+            String expocode = getExpocode(oads);
+            submitProcess(oadsXml, expocode, false);
         } catch (Exception ex) {
             fail(ex.toString());
         }
     }
         
-    /**
+    private String getExpocode(OadsMetadataDocumentType oads) {
+        if ( oads == null ) {
+        	throw new IllegalStateException("OADS document is null");
+        }
+        List<String> expocodes = oads.getExpocodes();
+        if ( expocodes == null || expocodes.isEmpty()) {
+            System.err.println("No expocode found in metadata document.  Trying CruiseIDs");
+            List<TypedStringType>cruiseIds = oads.getCruiseIds();
+            if ( cruiseIds == null || cruiseIds.isEmpty()) 
+                throw new IllegalStateException("No expocode or cruise ID found in metadata file.");
+            if ( expocodes == null )
+            	expocodes = new ArrayList<String>();
+            for ( TypedStringType cruise : cruiseIds ) {
+            	expocodes.add(cruise.getValue());
+            }
+        }
+        if ( expocodes.size() > 1 ) {
+            System.err.println("Multiple ("+expocodes.size()+") expocodes found in metadata file:"+expocodes);
+            System.err.println("Using first : " + expocodes.get(0));
+        }
+        for (int i = 0; i < expocodes.size(); i++) {
+            expocodes.set(i, DashboardServerUtils.checkDatasetID(expocodes.get(i)));
+        }
+        return expocodes.get(0);
+	}
+
+	/**
      * @param oadsXmlFile
      * @return
      */
@@ -65,17 +108,6 @@ public class SubmitProcessTest {
         File oadsXmlFile = new File(oadsXmlFileLocation);
         System.out.println("OadsXmlFile: " + oadsXmlFile.getAbsolutePath());
         xml = FileUtils.readFully(oadsXmlFile);
-//        StringBuilder str = new StringBuilder();
-//        try ( BufferedReader fin = new BufferedReader(new FileReader(oadsXmlFile))) {
-//            String line = null;
-//            do {
-//                line = fin.readLine();
-//                if ( line != null ) {
-//                    str.append(line).append("\n");
-//                }
-//            } while ( line != null );
-//        }
-//        xml = str.toString();
         return xml.trim();
     }
 
@@ -87,9 +119,18 @@ public class SubmitProcessTest {
             }
             submitProcess(strBuilder.toString(), TEST_OME_EXPOCODE, true);
     }
+    public void submitProcess(String xmlMetadata) {
+    	try {
+            Class<? extends OmeMetadataInterface> mdClass = DashboardOmeMetadata.getMetadataClass(new StringReader(xmlMetadata));
+		} catch (Exception e) {
+			e.printStackTrace();
+			// TODO: handle exception
+		}
+    }
     public void submitProcess(String xmlMetadata, String expocode, boolean isOme) {
         EXPOCODE = expocode;
-        System.setProperty("CATALINA_BASE", "/Users/kamb/workspace/socat.PMEL/dev_content" ); // System.getenv("HOME"));
+        if ( System.getProperty("CATALINA_BASE") == null )
+            System.setProperty("CATALINA_BASE", "/Users/kamb/workspace/socat.PMEL/dev_content" ); // System.getenv("HOME"));
         System.setProperty("UPLOAD_DASHBOARD_SERVER_NAME", "SocatUploadDashboard");
         // Get the default dashboard configuration
         DashboardConfigStore configStore = null;
@@ -150,17 +191,9 @@ public class SubmitProcessTest {
 //        assertEquals(expectedStatus, dsetData.getSubmitStatus());
 
         DashboardMetadata metadata = null;
-        try {
-//            {
-                try ( InputStream inputStream = new ByteArrayInputStream(xmlMetadata.getBytes()); ) {
-                metaFileHandler.saveMetadataInputStream(EXPOCODE, USERNAME,
-                            DashboardUtils.OME_FILENAME, TIMESTAMP, version, inputStream, true);
-            }
-//            {
-               try ( InputStream inputStream = new ByteArrayInputStream(xmlMetadata.getBytes()); ) {
-                metadata = metaFileHandler.saveMetadataInputStream(EXPOCODE, USERNAME,
-                          DashboardUtils.PI_OME_FILENAME, TIMESTAMP, version, inputStream, true);
-            }
+       try ( InputStream inputStream = new ByteArrayInputStream(xmlMetadata.getBytes()); ) {
+                metadata = metaFileHandler.saveMetadataInputStream(EXPOCODE, USERNAME, DashboardUtils.PI_OME_FILENAME, 
+                												   TIMESTAMP, version, inputStream, true);
         } catch ( Exception ex ) {
             System.err.println("Problems saving the metadata for " + EXPOCODE + ": " + ex.getMessage());
             ex.printStackTrace();
@@ -169,7 +202,7 @@ public class SubmitProcessTest {
 
         DashboardDataset dataset = null;
         try {
-            dataset = MetadataUploadService.processXmlMetadata(EXPOCODE, metadata,
+            dataset = MetadataUploadService.processXmlMetadata(EXPOCODE, isOme, metadata,
                     metaFileHandler, datasetHandler, pdfGenerator);
         } catch ( Exception ex ) {
             System.err.println("Problems interpreting the 'PI_OME.xml' for " +
@@ -247,14 +280,6 @@ public class SubmitProcessTest {
         }
     }
 
-    private static final String TEST_OME_EXPOCODE = "00KS20181110";
-    private static final String OADS_EXPOCODE = "33RR20220501"; // "33RO20150822"; // "33HH20220301"; // 
-    
-    // oap_metadata_33RO20150822.xml
-//    private static final String OADS_XML_FILE = "/Users/kamb/workspace/socat.PMEL/test-data/oap_metadata_33RO20150822.xml";
-//    private static final String OADS_XML_FILE = "/Users/kamb/workspace/socat.PMEL/dev_content/content/SocatUploadDashboard/MetadataDocs/33RO/33RO20150822/oap_metadata_33RO20150822.xml";
-    private static final String OADS_XML_FILE = "/Users/kamb/workspace/oa_dashboard_test_data/SOCAT/xtra/33RR20220501/33RR20220501/Metadata_SOCAT_Revelle.OADS.xml";
-    private static String EXPOCODE = null;
     private static final String USERNAME = "k.smith";
     private static final String FILENAME = "00KS20181110.tsv";
     private static final String TIMESTAMP = "2019-10-09 15:00 +8:00";

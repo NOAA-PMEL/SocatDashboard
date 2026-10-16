@@ -398,7 +398,8 @@ public class ArchiveFilesBundler extends VersionedFileHandler {
 			FileXferService.putArchiveBundle(datasetId, bundleFile, emailBundleName);
 		} catch (Exception e) {
 			// TODO Auto-generated catch block
-			e.printStackTrace();
+            String errmsg = e.getMessage();
+            throw new IllegalArgumentException("Problems submitting the archive package: " + errmsg, e);
 		}
 
         // Create the email message with the renamed zip attachment
@@ -431,7 +432,7 @@ public class ArchiveFilesBundler extends VersionedFileHandler {
             msg.saveChanges();
         } catch ( MessagingException ex ) {
             String errmsg = getMessageExceptionMsgs(ex);
-            throw new IllegalArgumentException("Problems creating the archival request email: " + errmsg, ex);
+            throw new IllegalStateException("Problems creating the archival request email: " + errmsg, ex);
         }
 
         // Send the email
@@ -439,6 +440,7 @@ public class ArchiveFilesBundler extends VersionedFileHandler {
             Transport.send(msg);
         } catch ( MessagingException ex ) {
             String errmsg = getMessageExceptionMsgs(ex);
+            errmsg += "\nThe archive package was submitted, but the notification email was not sent.";
             throw new IllegalArgumentException("Problems sending the archival request email: " + errmsg, ex);
         }
 
@@ -965,4 +967,107 @@ public class ArchiveFilesBundler extends VersionedFileHandler {
         }
     }
 
+    public void sendEmail() {
+    	
+        // Create a Session for sending out the email
+        Properties props = System.getProperties();
+        if ( debugIt )
+            props.setProperty("mail.debug", "true");
+        props.setProperty("mail.transport.protocol", "smtp");
+        if ( (smtpHost != null) && !smtpHost.isEmpty() )
+            props.put("mail.smtp.host", smtpHost);
+        else
+            props.put("mail.smtp.host", "localhost");
+        if ( (smtpPort != null) && !smtpPort.isEmpty() )
+            props.put("mail.smtp.port", smtpPort);
+        Session sessn;
+        if ( auth != null ) {
+            props.put("mail.smtp.auth", "true");
+            props.put("mail.smtp.ssl.enable", "true");
+            props.put("mail.smtp.starttls.enable", "true");
+            props.put("mail.smtp.starttls.required", "true");
+            sessn = Session.getInstance(props, new Authenticator() {
+                @Override
+                protected PasswordAuthentication getPasswordAuthentication() {
+                    return auth;
+                }
+            });
+        }
+        else {
+            sessn = Session.getInstance(props, null);
+        }
+
+        String userEmail = "linus.kamb@gmail.com";
+        
+        // Parse all the email addresses, add the user's email as the first cc'd address
+        InternetAddress[] ccAddresses = new InternetAddress[ccEmails.length + 1];
+        try {
+            ccAddresses[0] = new InternetAddress(userEmail);
+        } catch ( MessagingException ex ) {
+            String errmsg = getMessageExceptionMsgs(ex);
+            throw new IllegalArgumentException("Invalid user email address: " + errmsg, ex);
+        }
+        for (int k = 0; k < ccEmails.length; k++) {
+            try {
+                ccAddresses[k + 1] = new InternetAddress(ccEmails[k]);
+            } catch ( MessagingException ex ) {
+                String errmsg = getMessageExceptionMsgs(ex);
+                throw new IllegalArgumentException("Invalid 'CC:' email address: " + errmsg, ex);
+            }
+        }
+        InternetAddress[] toAddresses = new InternetAddress[toEmails.length];
+        for (int k = 0; k < toEmails.length; k++) {
+            try {
+                toAddresses[k] = new InternetAddress(toEmails[k]);
+            } catch ( MessagingException ex ) {
+                String errmsg = getMessageExceptionMsgs(ex);
+                throw new IllegalArgumentException("Invalid 'To:' email address: " + errmsg, ex);
+            }
+        }
+
+        // Create the email message with the renamed zip attachment
+        MimeMessage msg = new MimeMessage(sessn);
+        try {
+            String fullId = "SOCAT_TEST";
+            String userRealName = "gbarno";
+            msg.setHeader("X-Mailer", "ArchiveFilesBundler");
+            msg.setSubject(EMAIL_SUBJECT_MSG_START + fullId + EMAIL_SUBJECT_MSG_MIDDLE + userRealName);
+            msg.setSentDate(new Date());
+            // Set the addresses
+            // Mark as sent from the second cc'd address (the dashboard's);
+            // the first cc address is the user and any others are purely supplemental
+            msg.setFrom("oar.pmel.socat.support@noaa.gov"); // ccAddresses[1]);
+            msg.setReplyTo(ccAddresses);
+            msg.setRecipients(Message.RecipientType.TO, toAddresses);
+            msg.setRecipients(Message.RecipientType.CC, ccAddresses);
+            // Create the text message part
+            msg.setText(EMAIL_MSG_START + fullId + EMAIL_MSG_MIDDLE + userRealName + EMAIL_MSG_END, "utf8");
+//            MimeBodyPart textMsgPart = new MimeBodyPart();
+//            textMsgPart.setText(EMAIL_MSG_START + fullId + EMAIL_MSG_MIDDLE + userRealName + EMAIL_MSG_END);
+//            // Create the attachment message part
+//            MimeBodyPart attMsgPart = new MimeBodyPart();
+//            attMsgPart.attachFile(bundleFile);
+//            attMsgPart.setFileName(emailBundleName);
+//            // Create and add the multipart document to the message
+//            Multipart mp = new MimeMultipart();
+//            mp.addBodyPart(textMsgPart);
+//            mp.addBodyPart(attMsgPart);
+//            msg.setContent(mp);
+            // Update the headers
+            msg.saveChanges();
+        } catch ( MessagingException ex ) {
+            String errmsg = getMessageExceptionMsgs(ex);
+            throw new IllegalStateException("Problems creating the archival request email: " + errmsg, ex);
+        }
+
+        // Send the email
+        try {
+            Transport.send(msg);
+        } catch ( MessagingException ex ) {
+            String errmsg = getMessageExceptionMsgs(ex);
+            errmsg += "\nThe archive package was submitted, but the notification email was not sent.";
+            throw new IllegalArgumentException("Problems sending the archival request email: " + errmsg, ex);
+        }
+
+    }
 }

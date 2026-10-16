@@ -42,6 +42,7 @@ public class CdiacReader extends DocumentHandler {
 
     public enum VarType {
         OTHER,
+        CO2_COMMON, // OADS type
         FCO2_WATER_EQU,
         FCO2_WATER_SST,
         PCO2_WATER_EQU,

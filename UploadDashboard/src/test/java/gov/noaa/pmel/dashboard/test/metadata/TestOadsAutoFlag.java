@@ -12,6 +12,7 @@ import java.util.List;
 
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.OadsMetadataDocumentType;
 import gov.noaa.pmel.dashboard.actions.OadsPdfGenerator;
+import gov.noaa.pmel.dashboard.metadata.DashboardOmeMetadata;
 import gov.noaa.pmel.dashboard.metadata.OadsOmeMetadata;
 import gov.noaa.pmel.dashboard.metadata.OadsSocatUtils;
 import gov.noaa.pmel.dashboard.metadata.OadsUtils;
@@ -36,6 +37,9 @@ public class TestOadsAutoFlag {
     static final String PDF_FLAG = "-p";
     static final String DS_ID_FLAG = "-i";
     
+    private static final String DEV_CONTENT_SUD_CONFIG_OADSFO = "/Users/kamb/workspace/socat.PMEL/dev_content/content/SocatUploadDashboard/config/oadsfo.xsl";
+    private static final String RESOURCES_CONFIG_OADSFO = "/Users/kamb/workspace/socat.PMEL/UploadDashboard/resources/config/oadsfo.xsl";
+    private static String OADSFO_XSL_FILE = RESOURCES_CONFIG_OADSFO;
     private static final String OME_PREFIX = "ome_";
     private static final String OADS_PREFIX = "oads_";
     
@@ -169,20 +173,21 @@ public class TestOadsAutoFlag {
             OadsSocatUtils osu = new OadsSocatUtils(oadsMetadata);
             SocatMetadata oadsSdi = osu.createSocatMetadata();
             try {
-                DatasetQCStatus oadsStatus = OadsUtils.suggestDatasetQCFlag(oadsSdi, null);
+                DatasetQCStatus oadsStatus = OadsUtils.suggestDatasetQCFlag(doc, oadsSdi, null);
+//                DatasetQCStatus oadsStatus = OadsUtils.suggestDatasetQCFlag(oadsSdi, null);
                 System.out.println("OADS autoQC status: " + oadsStatus);
             } catch (Exception ex) {
                 ex.printStackTrace();
             }
-            if ( doSdi ) {
-                System.out.println("Writing SDI to " + sdiFile.getAbsolutePath());
-                try ( FileWriter out = new FileWriter(sdiFile)) {
-                    out.write(oadsSdi.toString());
-                    out.flush();
-                } catch (Exception ex) {
-                    ex.printStackTrace();
-                }
-            }
+//            if ( doSdi ) {
+//                System.out.println("Writing SDI to " + sdiFile.getAbsolutePath());
+//                try ( FileWriter out = new FileWriter(sdiFile)) {
+//                    out.write(oadsSdi.toString());
+//                    out.flush();
+//                } catch (Exception ex) {
+//                    ex.printStackTrace();
+//                }
+//            }
             if ( doPdf ) {
                 System.out.println("Writing PDF to " + pdfFile.getAbsolutePath());
                 try {
@@ -230,7 +235,7 @@ public class TestOadsAutoFlag {
      * @return
      */
     private static File getOadsXslFile() {
-        return new File("/Users/kamb/workspace/socat.PMEL/dev_content/content/SocatUploadDashboard/config/oadsfo.xsl");
+        return new File(OADSFO_XSL_FILE);
     }
 
 }

@@ -18,6 +18,7 @@ import gov.noaa.pmel.socatmetadata.variable.AquGasConc;
 import gov.noaa.pmel.socatmetadata.variable.MethodType;
 import gov.noaa.pmel.socatmetadata.variable.Temperature;
 import gov.noaa.pmel.socatmetadata.variable.Variable;
+import gov.noaa.pmel.tws.util.StringUtils;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -30,6 +31,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.mysql.cj.log.Log;
 
 public class OmeUtils {
 
@@ -162,7 +165,7 @@ public class OmeUtils {
      * List of recognized acceptable CO2 measurement method descriptions for Dataset QC flag A-C
      * after lowercasing all letters and trimming whitespace and punctuation from the ends.
      */
-    private static final HashSet<String> ACCEPTABLE_CO2_MEASURE_METHOD_DESCRIPTIONS = new HashSet<String>(Arrays.asList(
+    public static final HashSet<String> ACCEPTABLE_CO2_MEASURE_METHOD_DESCRIPTIONS = new HashSet<String>(Arrays.asList(
             "absolute, non-dispersive infrared (ndir) gas analyzer",
             "co2 mole fraction in dry air (non-dispersive infrared gas analyser), stopped flow",
             "gas permeable membrane and spectrophotometric dye detection",
@@ -178,7 +181,7 @@ public class OmeUtils {
     /**
      * Pattern to extract a string (in group 1) with whitespace and punctuation trimmed from the ends.
      */
-    private static final Pattern PUNCTIONATION_STRIP_PATTERN = Pattern
+    public static final Pattern PUNCTIONATION_STRIP_PATTERN = Pattern
             .compile("[\\p{Space}\\p{Punct}]*(.*?)[\\p{Space}\\p{Punct}]*");
 
     /**
@@ -203,6 +206,7 @@ public class OmeUtils {
     public static DatasetQCStatus suggestDatasetQCFlag(SocatMetadata sdiMData) throws IllegalArgumentException {
             //DashboardDataset dataset) throws IllegalArgumentException {
         HashMap<String,GasSensor> co2SensorsMap = new HashMap<String,GasSensor>();
+        // OCADS co2var.gasSensor
         for (Instrument instrument : sdiMData.getInstruments()) {
             if ( instrument instanceof GasSensor ) {
                 GasSensor sensor = (GasSensor) instrument;
@@ -222,6 +226,9 @@ public class OmeUtils {
         ArrayList<AquGasConc> co2vars = new ArrayList<AquGasConc>();
         ArrayList<GasSensor> co2sensors = new ArrayList<GasSensor>();
         for (Variable variable : sdiMData.getVariables()) {
+            if ( StringUtils.emptyOrNull(variable.getColName())) {
+            	System.err.println("*** WARN: Variable with null or empty column name: " + variable.toString());
+            }
             if ( !varColNames.add(variable.getColName()) )
                 throw new IllegalArgumentException(
                         "A column name is used to describe multiple columns the OME metadata");
