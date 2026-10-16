@@ -335,7 +335,7 @@ public class OmeUtils {
 //            }
 //        }
         if ( !acceptable ) {
-            autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
+            autoSuggest = DatasetQCStatus.Status.SUSPENDED;
         }
 
         // Alternative sensors with CO2 accuracy within 5.0 are not subject to the temperature
@@ -418,7 +418,7 @@ public class OmeUtils {
             }
         }
         // For ACCEPTED_B, at least two non-zero concentration calibration gases spanning entire range of fCO2 values
-        // For ACCEPTED_C or ACCEPTED_D, at least two calibration gases, one of which can be zero concentration
+        // For ACCEPTED_C or XX-ACCEPTED_D-XX (NOT USED), at least two calibration gases, one of which can be zero concentration
         if ( numCalibGases > 0 ) {
             comment += numCalibGases + " calibration gasses";
             if ( numNonZeroCalibGases >= 0 )
@@ -459,7 +459,7 @@ public class OmeUtils {
         }
         if ( !acceptable ) {
             comment += "CO2 measurements not continuous or not made by a method recognized as IR, GC, or spectroscopy.  ";
-            autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
+            autoSuggest = DatasetQCStatus.Status.SUSPENDED;
         }
 
         // TODO: If standardized data is provided, check acceptable ranges and variations

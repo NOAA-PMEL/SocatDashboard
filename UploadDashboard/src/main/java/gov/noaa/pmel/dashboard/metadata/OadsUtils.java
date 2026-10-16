@@ -499,7 +499,7 @@ public class OadsUtils {
         }
         if ( !acceptable ) {
             comment += "CO2 measurements not continuous or not made by a method recognized as IR, GC, or spectroscopy.  ";
-            autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
+            autoSuggest = DatasetQCStatus.Status.SUSPENDED;
         }
 
         // TODO: If standardized data is provided, check acceptable ranges and variations
@@ -675,7 +675,7 @@ public class OadsUtils {
             // XXX what to do? 
         }
         if ( !acceptable ) {
-            autoSuggest = DatasetQCStatus.Status.ACCEPTED_D;
+            autoSuggest = DatasetQCStatus.Status.SUSPENDED;
         }
 
         // Alternative sensors with CO2 accuracy within 5.0 are not subject to the temperature
