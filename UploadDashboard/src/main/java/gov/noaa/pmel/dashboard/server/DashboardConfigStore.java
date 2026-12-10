@@ -685,13 +685,13 @@ public class DashboardConfigStore {
      */
     private void stopMonitors() {
         // Shutdown all the VersionsedFileHandlers
-        userFileHandler.shutdown();
-        dataFileHandler.shutdown();
-        metadataFileHandler.shutdown();
-        checkerMsgHandler.shutdown();
-        archiveFilesBundler.shutdown();
+        if ( userFileHandler != null ) userFileHandler.shutdown();
+        if ( dataFileHandler != null ) dataFileHandler.shutdown();
+        if ( metadataFileHandler != null ) metadataFileHandler.shutdown();
+        if ( checkerMsgHandler != null ) checkerMsgHandler.shutdown();
+        if ( archiveFilesBundler != null ) archiveFilesBundler.shutdown();
         // Stop monitoring changes in the DSG files
-        dsgNcFileHandler.cancelWatch();
+        if ( dsgNcFileHandler != null ) dsgNcFileHandler.cancelWatch();
         // Stop the configuration watcher
         cancelWatch();
     }
