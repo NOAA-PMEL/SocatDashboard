@@ -339,7 +339,7 @@ fieldReplicateHandling>1
 						<xsl:value-of select="$var/oa:units"/>
 					</fo:block>
 					<fo:block>
-						<fo:inline font-weight="bold"> Uncertainty: </fo:inline>
+						<fo:inline font-weight="bold"> Measurement Uncertainty: </fo:inline>
 						<xsl:value-of select="$var/oa:uncertainty"/>
 					</fo:block>
 					<xsl:if test="$var/oa:samplingInstrument != ''">
@@ -372,19 +372,26 @@ fieldReplicateHandling>1
 						<xsl:value-of select="fn:getAnalInstrString(., 'Model:')"/>
 						<!-x- Model: in text -x->
 					</fo:block>
--->
-					<fo:block>
+					<fo:block> // Redundant, unless it's sensor uncertainty
 						<fo:inline font-weight="bold"> Uncertainty: </fo:inline>
 						<xsl:value-of select="$var/oa:uncertainty"/>
 					</fo:block>
+-->
 					<fo:block>
-						<fo:inline font-weight="bold"> Calibration: </fo:inline>
-						<xsl:value-of select="fn:getAnalInstrString(., 'Calibration:')"/>
+						<fo:inline font-weight="bold"> Calibration Method: </fo:inline>
+						<!--  <xsl:value-of select="fn:getAnalInstrString(., 'Calibration:')"/> -->
+						<xsl:value-of select="$var/oa:standardization/oa:description"/>
 					</fo:block>
+					<fo:block>
+						<fo:inline font-weight="bold"> Calibration Frequency: </fo:inline>
+						<!--  <xsl:value-of select="fn:getAnalInstrString(., 'Calibration:')"/> -->
+						<xsl:value-of select="$var/oa:standardization/oa:frequency"/>
+					</fo:block>
+					<!--
 					<xsl:choose>
 						<xsl:when test="$specialCase = 'PRES_ATM'">
 							<fo:block>
-								<!-- In the original format, Normalized was just after Location: above. -->
+								<!-X- In the original format, Normalized was just after Location: above. -X->
 								<fo:inline font-weight="bold"> Normalized to Sea Level: </fo:inline>
 								<xsl:variable name="normalized" select="fn:getDaiString(., 'Normalized:')"/>
 								<xsl:choose>
@@ -397,6 +404,7 @@ fieldReplicateHandling>1
 						</xsl:when>
 						<xsl:otherwise/>
 					</xsl:choose>
+                    -->
 					<fo:block>
 						<fo:inline font-weight="bold"> Comments: </fo:inline>
 						<xsl:value-of select="$var/oa:detailedAnalyzingInfo"/>
@@ -481,6 +489,45 @@ fieldReplicateHandling>1
 							<fo:table-row>
 								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
 									<fo:block>
+										<fo:inline font-weight="bold"> Dataset </fo:inline>
+									</fo:block>
+								</fo:table-cell>
+								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+									<fo:block>
+										<fo:inline/> <!-- section start -->
+									</fo:block>
+								</fo:table-cell>
+							</fo:table-row>
+                            
+							<fo:table-row>
+								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+									<fo:block text-align="end">
+										<fo:inline font-weight="bold"> Title: </fo:inline>
+									</fo:block>
+								</fo:table-cell>
+								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+									<fo:block>
+                    <xsl:value-of select="oa:title"/>
+									</fo:block>
+								</fo:table-cell>
+							</fo:table-row>
+                            
+							<fo:table-row>
+								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+									<fo:block text-align="end">
+										<fo:inline font-weight="bold"> Description: </fo:inline>
+									</fo:block>
+								</fo:table-cell>
+								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+									<fo:block>
+                    <xsl:value-of select="oa:abstract"/>
+									</fo:block>
+								</fo:table-cell>
+							</fo:table-row>
+                            
+							<fo:table-row>
+								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+									<fo:block>
 										<fo:inline font-weight="bold"> Primary Contact </fo:inline>
 									</fo:block>
 								</fo:table-cell>
@@ -549,21 +596,31 @@ fieldReplicateHandling>1
 								</fo:table-row>
 							</xsl:for-each>
 
-							<fo:table-row>
-								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
-									<fo:block>
-										<fo:inline font-weight="bold"> Dataset </fo:inline>
-									</fo:block>
-								</fo:table-cell>
-								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
-									<fo:block>
-										<fo:inline font-weight="bold"> Funding Info: </fo:inline>
-                        <xsl:for-each select="oa:fundingInfo/oa:source">
-                            <xsl:variable name="source" select="." />
-                            <xsl:value-of select="$source/agency"/><xsl:text>; </xsl:text>
-                        </xsl:for-each>
-									</fo:block>
-									<!--
+							<xsl:for-each select="oa:fundingInfo/oa:source">
+								<xsl:variable name="source" select="."/>
+    							<fo:table-row>
+    								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+    									<fo:block >
+    										<fo:inline font-weight="bold"> Funding: </fo:inline>
+                      </fo:block>
+                    </fo:table-cell>
+    								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
+                      <fo:block>
+                        <fo:inline font-weight="bold">Agency:</fo:inline>
+											  <xsl:value-of select="$source/oa:agency"/>
+                      </fo:block>
+    									<fo:block >
+                        <fo:inline font-weight="bold">Title:</fo:inline>
+											  <xsl:value-of select="$source/oa:title"/>
+    									</fo:block>
+    									<fo:block >
+                        <fo:inline font-weight="bold">Grant ID:</fo:inline>
+											  <xsl:value-of select="$source/oa:identifier"/>
+    									</fo:block>
+    								</fo:table-cell>
+    							</fo:table-row>
+							</xsl:for-each>
+							<!--
 									<fo:block>
 										<fo:inline font-weight="bold"> Initial Submission
 											(yyyymmdd): </fo:inline>
@@ -579,8 +636,6 @@ fieldReplicateHandling>1
 										<!-X- ditto -X->
 									</fo:block>
 -->
-								</fo:table-cell>
-							</fo:table-row>
 
 							<fo:table-row>
 								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
@@ -594,18 +649,36 @@ fieldReplicateHandling>1
 										<xsl:value-of select="$expocode"/>
 									</fo:block>
 									<fo:block>
-										<fo:inline font-weight="bold"> Campaign/Cruise Name: </fo:inline>
+										<fo:inline font-weight="bold"> Cruise ID: </fo:inline>
 										<xsl:value-of select="oa:cruiseIds/oa:cruiseId"/>
 										<!-- X ME issue turns into multiple <cruiseId> elements -->
 									</fo:block>
-									<fo:block>
+             <!-- This is for OME conversions
+									<fo:block> 
 										<fo:inline font-weight="bold"> Campaign/Cruise Info: </fo:inline>
 										<xsl:value-of select="fn:getSupplString(., 'Cruise Info:')"/>
-										<!-- Cruise Info: in text -->
+									</fo:block>
+             --> 
+									<fo:block>
+										<fo:inline font-weight="bold"> Platform Name: </fo:inline>
+										<xsl:value-of select="oa:platforms/oa:platform/oa:name"/>
 									</fo:block>
 									<fo:block>
 										<fo:inline font-weight="bold"> Platform Type: </fo:inline>
 										<xsl:value-of select="oa:platforms/oa:platform/oa:type"/>
+									</fo:block>
+									<fo:block>
+										<fo:inline font-weight="bold"> Platform Code: </fo:inline>
+										<xsl:value-of select="oa:platforms/oa:platform/oa:identifier"/>
+                    <xsl:if test="oa:platforms/oa:platform/oa:identifier/@type !=  ''">
+                        <xsl:text> (</xsl:text>
+                        <xsl:value-of select="oa:platforms/oa:platform/oa:identifier/@type"/>
+                        <xsl:text>)</xsl:text>
+                    </xsl:if>
+									</fo:block>
+									<fo:block>
+										<fo:inline font-weight="bold"> Platform Owner: </fo:inline>
+										<xsl:value-of select="oa:platforms/oa:platform/oa:owner"/>
 									</fo:block>
 									<fo:block>
 										<fo:inline font-weight="bold"> CO2 Instrument Type: </fo:inline>
@@ -620,28 +693,17 @@ fieldReplicateHandling>1
 											</xsl:otherwise>
 										</xsl:choose>
 									</fo:block>
-<!--									<fo:block>
+								</fo:table-cell>
+							</fo:table-row>
+                            
+									<!--									<fo:block>
 										<fo:inline font-weight="bold"> Survey Type: </fo:inline>
 										<xsl:value-of select="fn:getSupplString(., 'Experiment Type:')"/>
-									</fo:block>
--->
-									<fo:block>
-										<fo:inline font-weight="bold"> Vessel Name: </fo:inline>
-										<xsl:value-of select="oa:platforms/oa:platform/oa:name"/>
-									</fo:block>
-									<fo:block>
-										<fo:inline font-weight="bold"> Vessel Owner: </fo:inline>
-										<xsl:value-of select="oa:platforms/oa:platform/oa:owner"/>
-									</fo:block>
-									<fo:block>
-										<fo:inline font-weight="bold"> Vessel Code: </fo:inline>
-										<xsl:value-of select="oa:platforms/oa:platform/oa:identifier"/>
 									</fo:block>
 									<fo:block>
 										<fo:inline> </fo:inline>
 									</fo:block>
-								</fo:table-cell>
-							</fo:table-row>
+-->
 
 							<fo:table-row>
 								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
@@ -730,12 +792,13 @@ fieldReplicateHandling>1
 										<xsl:otherwise/>
 									</xsl:choose>
 									<!--							<xsl:for-each select="Cruise_Info/Experiment/Cruise/Ports_of_Call">  -->
-									<!-- How will this present with multiple Ports of Call ? -->
+									<!-- How will this present with multiple Ports of Call ?
 									<fo:block>
 										<fo:inline font-weight="bold"> Port of Call: </fo:inline>
 										<xsl:value-of select="fn:getSupplString(., 'Port of Call:')"/>
-										<!-- Port of Call: in text -->
+										<!-X- Port of Call: in text -X->
 									</fo:block>
+                     -->
 									<!--							</xsl:for-each>	-->
 								</fo:table-cell>
 							</fo:table-row>
@@ -840,6 +903,23 @@ fieldReplicateHandling>1
 									<fo:block> </fo:block>
 								</fo:table-cell>
 							</fo:table-row>
+                            <!-- _____________ -->
+							<!--
+									<fo:block>
+										<fo:inline font-weight="bold"> CO2 Instrument Type: </fo:inline>
+										<xsl:variable name="supInfoCo2Instrument"
+											select="fn:getSupplString(., 'CO2 Instrument Type:')"/>
+										<xsl:choose>
+											<xsl:when test="$supInfoCo2Instrument != ''">
+												<xsl:value-of select="$supInfoCo2Instrument"/>
+											</xsl:when>
+											<xsl:otherwise>
+												<xsl:value-of select="$co2_var/oa:analyzingInstrument"/>
+											</xsl:otherwise>
+										</xsl:choose>
+									</fo:block>
+									-->
+                            <!-- _____________ -->
 							<!-- measured variables -->
 							<!-- uncertainty -->
 							<fo:table-row>
@@ -867,12 +947,14 @@ fieldReplicateHandling>1
 											<xsl:value-of select="$co2_var/oa:analyzingInstrument"/>
 										</fo:block>
 									</xsl:if>
+                                    <!--
 									<xsl:if test="$co2_var/oa:detailedAnalyzingInfo != ''">
 										<fo:block>
-											<fo:inline font-weight="bold"> Additional Information: </fo:inline>
+											<fo:inline font-weight="bold"> Method Reference: </fo:inline>
 											<xsl:value-of select="$co2_var/oa:detailedAnalyzingInfo"/>
 										</fo:block>
-									</xsl:if>
+									</xsl:if>  
+									-->
 								</fo:table-cell>
 							</fo:table-row>
 							<fo:table-row>
@@ -884,8 +966,9 @@ fieldReplicateHandling>1
 								<fo:table-cell>
 									<fo:block>
 										<fo:inline font-weight="bold"> Reference: </fo:inline>
-                    <xsl:choose> 
-                    <!-- NOTE!
+									  <xsl:value-of select="$co2_var/oa:detailedAnalyzingInfo"/>
+											<!-- NOTE!
+										<xsl:choose>
                       The Excel sheet has:
                         - [174] "Analyzing information with citation (SOP etc.)" 
                             -> "Method Reference with Citation (SOP etc)"
@@ -900,26 +983,28 @@ fieldReplicateHandling>1
                             -> N/A
                               -> <methodReference>
                         So it's possible to have both 
+
+											<xsl:when test="$co2_var/oa:methodReference != ''">
+												<xsl:value-of select="$co2_var/oa:methodReference"/>
+											</xsl:when>
+											<xsl:otherwise>
+												<xsl:value-of select="$co2_var/oa:detailedAnalyzingInformation"/>
+											</xsl:otherwise>
+										</xsl:choose>
                       -->
-                    
-                        <xsl:when test="$co2_var/oa:methodReference != ''">
-        										<xsl:value-of select="$co2_var/oa:methodReference"/>
-                        </xsl:when>
-                        <xsl:otherwise>
-        										<xsl:value-of select="$co2_var/oa:detailedAnalyzingInformation"/>
-                        </xsl:otherwise>
-                    </xsl:choose>
 									</fo:block>
 									<fo:block>
 										<fo:inline font-weight="bold"> Changes from SOP: </fo:inline>
 										<xsl:value-of select="$co2_var/oa:variationsFromMethod"/>
 									</fo:block>
+                                    <!--
 									<xsl:if test="$co2_var/oa:detailedAnalyzingInformation != ''">
 										<fo:block>
 											<fo:inline font-weight="bold"> Additional Info: </fo:inline>
 											<xsl:value-of select="$co2_var/oa:detailedAnalyzingInformation"/>
 										</fo:block>
 									</xsl:if>
+                                      -->
 									<xsl:if test="$co2_var/oa:calculationMethodFor_pCO2 != ''">
 										<fo:block>
 											<fo:inline font-weight="bold"> pCO2 Calculation Method: </fo:inline>
@@ -933,20 +1018,20 @@ fieldReplicateHandling>1
 										</fo:block>
 									</xsl:if>
 									<fo:block>
-										<fo:inline font-weight="bold"> Gas Drying Method: </fo:inline>
-										<xsl:value-of select="$co2_var/oa:co2GasDryingMethod"/>
-									</fo:block>
-									<fo:block>
-										<fo:inline font-weight="bold"> Water Vapor Correction: </fo:inline>
-										<xsl:value-of select="$co2_var/oa:waterVaporCorrection"/>
+										<fo:inline font-weight="bold"> CO2 Report Temperature: </fo:inline>
+										<xsl:value-of select="$co2_var/oa:co2ReportTemperature"/>
 									</fo:block>
 									<fo:block>
 										<fo:inline font-weight="bold"> Temperature Correction: </fo:inline>
 										<xsl:value-of select="$co2_var/oa:temperatureCorrectionMethod"/>
 									</fo:block>
 									<fo:block>
-										<fo:inline font-weight="bold"> CO2 Report Temperature: </fo:inline>
-										<xsl:value-of select="$co2_var/oa:co2ReportTemperature"/>
+										<fo:inline font-weight="bold"> Gas Drying Method: </fo:inline>
+										<xsl:value-of select="$co2_var/oa:co2GasDryingMethod"/>
+									</fo:block>
+									<fo:block>
+										<fo:inline font-weight="bold"> Water Vapor Correction: </fo:inline>
+										<xsl:value-of select="$co2_var/oa:waterVaporCorrection"/>
 									</fo:block>
 								</fo:table-cell>
 							</fo:table-row>
@@ -1010,6 +1095,8 @@ fieldReplicateHandling>1
 									<fo:block>
 										<fo:inline font-weight="bold"> Uncertainty: </fo:inline>
 										<xsl:value-of select="$co2_var/oa:totalMeasurementPressure/oa:uncertainty"/>
+                    <xsl:text>; </xsl:text>
+										<xsl:value-of select="$co2_var/oa:totalMeasurementPressure/oa:comments"/>
 									</fo:block>
 								</fo:table-cell>
 							</fo:table-row>
@@ -1031,6 +1118,12 @@ fieldReplicateHandling>1
 												<fo:inline font-weight="bold"> Model: </fo:inline>
 												<xsl:value-of select="$co2_var/oa:gasDetector/oa:model"/>
 											</fo:block>
+											<xsl:if test="$co2_var/oa:gasDetector/oa:type != ''">
+												<fo:block>
+													<fo:inline font-weight="bold"> Type: </fo:inline>
+													<xsl:value-of select="$co2_var/oa:gasDetector/oa:type"/>
+												</fo:block>
+											</xsl:if>
 										</xsl:when>
 										<xsl:otherwise>
 											<fo:block>
@@ -1052,7 +1145,7 @@ fieldReplicateHandling>1
 							<fo:table-row>
 								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
 									<fo:block text-align="end">
-										<fo:inline> Calibration: </fo:inline>
+										<fo:inline> Detector Calibration: </fo:inline>
 									</fo:block>
 								</fo:table-cell>
 								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
@@ -1109,11 +1202,13 @@ fieldReplicateHandling>1
 								</fo:table-cell>
 								<fo:table-cell border-width="6pt" border-style="solid" border-color="white">
 									<fo:block>
-										<fo:inline> <xsl:value-of select="oa:supplementalInfo"/></fo:inline>
+										<fo:inline>
+											<xsl:value-of select="oa:supplementalInfo"/>
+										</fo:inline>
 									</fo:block>
 								</fo:table-cell>
 							</fo:table-row>
-							
+
 							<xsl:comment>This is the end</xsl:comment>
 							<!--  
         <oa:variable xsi:type="co2_socat" name="co2 1 abbrev">
