@@ -201,9 +201,16 @@ public class SubmitProcessTest {
         }
 
         DashboardDataset dataset = null;
+        DashboardOmeMetadata omedata;
         try {
-            dataset = MetadataUploadService.processXmlMetadata(EXPOCODE, isOme, metadata,
-                    metaFileHandler, datasetHandler, pdfGenerator);
+            omedata = metaFileHandler.getOmeFromFile(metadata);
+        } catch ( IllegalArgumentException ex ) {
+//                        throw new IllegalArgumentException("Invalid " + (isOmeXml ? "OME" : "SOCAT") + " metadata XML file: " + ex.getMessage());
+            throw new IllegalArgumentException("Invalid metadata XML file: " + ex.getMessage());
+        }
+        try {
+            dataset = MetadataUploadService.processXmlMetadata(EXPOCODE, omedata,
+            			datasetHandler, pdfGenerator);
         } catch ( Exception ex ) {
             System.err.println("Problems interpreting the 'PI_OME.xml' for " +
                     EXPOCODE + ": " + ex.getMessage());

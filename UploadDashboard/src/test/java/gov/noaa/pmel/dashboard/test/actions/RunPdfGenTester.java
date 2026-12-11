@@ -2,6 +2,10 @@ package gov.noaa.pmel.dashboard.test.actions;
 
 public class RunPdfGenTester {
 
+    private static final String WORK = "/Users/kamb/workspace/" ;
+    static String[] roman = new String[] { WORK + "/OAPMetadata-concessions/roman/LaPush_125W_48N_Apr2025_Nov2025-fixes.2.xml" };
+    static String[] newForm = new String[] { WORK + "/oa_dashboard_test_data/SOCAT/metadata/332220260317-susan.xml" };  // "/Users/kamb/Downloads/EXPOCODE2 (5).xml" };
+    static String[] twoFundings = new String[] { "/Users/kamb/Downloads/2_fundings.xml" };  // "/Users/kamb/Downloads/EXPOCODE2 (5).xml" };
     private static final String OA_TEST_DATA_SOCAT = "/Users/kamb/workspace/oa_dashboard_test_data/SOCAT";
     static String[] immediateFile = new String[] { "33GG20240601_oap.xml" };
     static String[] justXml = new String[] { "test-data/33GG/33GG20240601_oap.xml" };
@@ -58,7 +62,7 @@ public class RunPdfGenTester {
         args = new String[] { "-d", "test-data/socat_full_co2_metadata.xml" };
         parseArgs(args);
     }
-    static String[] debugArgs = socat_file; // immediateFile; // multifiles; // dir; // justXml;
+    static String[] debugArgs = roman; // newForm; // socat_file; // immediateFile; // multifiles; // dir; // justXml;
     
 	public static void main(String[] args) {
 //        testBadArgs();

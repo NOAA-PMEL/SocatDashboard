@@ -3,8 +3,8 @@
  */
 package gov.noaa.pmel.dashboard.test.dsg;
 
-import gov.noaa.pmel.dashboard.dsg.DsgCreator;
 import gov.noaa.pmel.tws.util.JWhich;
+import scratch.DsgCreator;
 
 /**
  * 
