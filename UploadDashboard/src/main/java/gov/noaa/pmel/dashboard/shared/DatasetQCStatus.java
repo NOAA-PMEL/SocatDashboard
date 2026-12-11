@@ -110,6 +110,10 @@ public class DatasetQCStatus implements Comparable<DatasetQCStatus>, Serializabl
     private static final String FLAG_ACCEPTED_A = "A";
     private static final String FLAG_ACCEPTED_B = "B";
     private static final String FLAG_ACCEPTED_C = "C";
+    /**
+     * @deprecated Used only for historical datasets.
+     */
+    @Deprecated
     private static final String FLAG_ACCEPTED_D = "D";
     private static final String FLAG_ACCEPTED_E = "E";
     // Flag for "only a comment"

@@ -3,6 +3,7 @@ package gov.noaa.pmel.dashboard.metadata;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.BaseVariableType;
 import gov.noaa.ncei.oads.xml.v_a0_2_2s.Co2Socat;
@@ -191,6 +192,15 @@ public class GetVariables {
         co2Water.setMeasureMethod(MethodType.MEASURED_INSITU);
         co2Water.setInstrumentNames(Arrays.asList("Equilibrator", "CO2 Sensor"));
         co2Water.setObserveType(dsgType);
+        // 
+        if ( co2Var.getAnalyzingInstrument() != null && 
+        	!co2Var.getAnalyzingInstrument().isEmpty()) {
+            // oh for f**ksake..  Returns a clone...
+            HashSet<String> current =  co2Water.getInstrumentNames();
+            current.add(co2Var.getAnalyzingInstrument());
+            co2Water.setInstrumentNames(current); 
+        }
+        
         String strVal = co2Var.getUncertainty(); // CO2_WATER_UNC_ELEMENT_NAME
         NumericString numStr = DocumentHandler.getNumericString(strVal, null);
         if ( StringUtils.emptyOrNull(numStr.getUnitString())) {
