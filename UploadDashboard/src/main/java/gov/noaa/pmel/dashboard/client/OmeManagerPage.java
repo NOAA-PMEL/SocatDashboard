@@ -42,13 +42,26 @@ public class OmeManagerPage extends CompositeWithUsername {
     private static final String CANCEL_TEXT = "Cancel";
 
     private static final String CRUISE_HTML_INTRO_PROLOGUE = "<p>" +
-            "At this time, the system can upload CDIAC-style OME \"&lt;x_tags&gt;\" XML and OADS \"&lt;oads_metadata&gt;\" XML metadata files.<br>" +
-            "<br>" +
-            "A new Online Metadata Editor is available at: " +
-            "<a href='https://data.pmel.noaa.gov/socat/SocatMetadata/MetadataEditor.html' target='_blank'>https://data.pmel.noaa.gov/socat/SocatMetadata/MetadataEditor.html</a>" +
-            "</p>" +
+    
+    		"This page is for uploading SOCAT metadata XML documents only." +
             "<p>" +
-            "Please upload other metadata files you have as \"Supplemental Documents\".<br>" +
+            "You may upload other metadata or other supplemental files as \"Supplemental Documents\". <br/><br/>" +
+    		"Please use the new " +
+            "<a href='https://data.pmel.noaa.gov/socat/SocatMetadata/MetadataEditor.html' target='_blank'>SOCAT Metadata Editor</a> " +
+            " to create your SOCAT XML metadata documents. <br/><br/>" + 
+            "The Metadata Editor is avaliable at: " +
+            "<a href='https://data.pmel.noaa.gov/socat/SocatMetadata/MetadataEditor.html' " + 
+            "target='_blank'>https://data.pmel.noaa.gov/socat/SocatMetadata/MetadataEditor.html</a><br/>" +
+            "</p><p>" +
+            "Information about using the Metadata Editor can be found at " +
+            "<a href='https://socat.info/index.php/metadata-editor/' target='_blank'>https://socat.info/index.php/metadata-editor/</a><br/>" +
+            "</p><p>" +
+            
+//            "At this time, the system can upload CDIAC-style OME \"&lt;x_tags&gt;\" XML and OADS \"&lt;oads_metadata&gt;\" XML metadata files.<br>" +
+//            "<br>" +
+//            "A new Online Metadata Editor is available at: " +
+//            "</p>" +
+//            "<p>" +
 //            "<br>" +
 //            "A spreadsheet for providing metadata can be obtained using the \"metadata template\" " +
 //            "link on the SOCAT info page at <a href=\"https://www.socat.info/index.php/data-upload-and-quality-control/\" " +
@@ -57,15 +70,14 @@ public class OmeManagerPage extends CompositeWithUsername {
 // There is no longer a metadata template link on that page, since we are not encouraging that.
 // The direct link: https://socat.info/wp-content/uploads/2020/12/Metadata_template-example-for-SOCAT.xlsx
 // 
-            "</p>" +
-            "<p>" +
-            "Dataset: <ul><li>";
+//            "</p>" +
+//            "<p>" +
+            "<br/>Dataset: <ul><li>";
     private static final String CRUISE_HTML_INTRO_EPILOGUE = "</li></ul></p>";
 
     private static final String NO_FILE_ERROR_MSG =
             "Please select a SOCAT XML metadata file to upload";
-    private static final String NO_SCHEMA_SELECTED =
-            "Please select the XML document schema.";
+//    private static final String NO_SCHEMA_SELECTED = "Please select the XML document schema.";
 
     private static final String OVERWRITE_WARNING_MSG =
             "The SOCAT OME XML metadata for this dataset will be overwritten.  Do you wish to proceed?";
@@ -261,10 +273,10 @@ public class OmeManagerPage extends CompositeWithUsername {
             UploadDashboard.showMessage(NO_FILE_ERROR_MSG);
             return;
         }
-        if ( !xmlSchemaSelected()) {
-            UploadDashboard.showMessage(NO_SCHEMA_SELECTED);
-            return;
-        }
+//        if ( !xmlSchemaSelected()) {
+//            UploadDashboard.showMessage(NO_SCHEMA_SELECTED);
+//            return;
+//        }
 
         // If an overwrite will occur, ask for confirmation
         if ( !cruise.getOmeTimestamp().isEmpty() ) {

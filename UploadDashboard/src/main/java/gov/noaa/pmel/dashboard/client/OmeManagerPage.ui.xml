@@ -22,7 +22,7 @@
                     <g:Hidden name="xmltoken" ui:field="xmlToken"/>
                 </g:FlowPanel>
             </g:FormPanel>
-            <g:CaptionPanel addStyleNames="{style.settingscaptionpanel}" ui:field="settingsCaption" captionText="XML scheme">
+            <g:CaptionPanel visible="false" addStyleNames="{style.settingscaptionpanel}" ui:field="settingsCaption" captionText="XML scheme">
                     <g:FlowPanel addStyleNames="{style.settingsradiopanel}">
                         <g:RadioButton addStyleNames="{style.settingsradiobutton}"
                                        name="xmlSchemeRadioGroup" ui:field="omeRadio" text="CDIAC / OME XML &lt;x_tags&gt;" formValue="OME"/>

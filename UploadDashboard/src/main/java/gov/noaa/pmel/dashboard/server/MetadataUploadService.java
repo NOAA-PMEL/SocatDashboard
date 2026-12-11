@@ -22,10 +22,13 @@ import org.apache.logging.log4j.Logger;
 import org.apache.tomcat.util.http.fileupload.FileItem;
 import org.apache.tomcat.util.http.fileupload.disk.DiskFileItemFactory;
 import org.apache.tomcat.util.http.fileupload.servlet.ServletFileUpload;
+import org.jdom2.Document;
+import org.jdom2.Element;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -47,6 +50,9 @@ public class MetadataUploadService extends CommonServiceBase {
     		
     private ServletFileUpload metadataUpload;
 
+	public static final String X_TYPE_CDIAC = "CDIAC";
+	public static final String X_TYPE_OAP = "OAP";
+    
     public MetadataUploadService() {
         File servletTmpDir;
         try {
@@ -161,16 +167,16 @@ public class MetadataUploadService extends CommonServiceBase {
         }
 
         boolean isXml = omeIndicator.equals("true");
-        boolean isOmeXml = "OME".equals(xmlFlavor); // XXX TODO: figure this out from the XML!
+//        boolean isOmeXml = "OME".equals(xmlFlavor); // XXX TODO: figure this out from the XML!
         String version = configStore.getUploadVersion();
 
         MetadataFileHandler metadataHandler = configStore.getMetadataFileHandler();
         DataFileHandler dataFileHandler = configStore.getDataFileHandler();
-        PdfGenerator pdfGenerator = configStore.getPdfGenerator(isOmeXml);
         DatabaseRequestHandler databaseHandler = configStore.getDatabaseRequestHandler();
         DsgNcFileHandler dsgHandler = configStore.getDsgNcFileHandler();
 
         String uploadFilename;
+        String realUploadFilename = DashboardUtils.baseName(metadataItem.getName());
         if ( isXml ) {
             // Save under the PI_OME_FILENAME at this time.
             uploadFilename = DashboardUtils.PI_OME_FILENAME;
@@ -248,8 +254,37 @@ public class MetadataUploadService extends CommonServiceBase {
             	} else {
             		logger.warn("Not scanning uploaded file: " + uploadFilename);
             	}
+                
+            	Document xdoc = null;
+                String xtype;
+                try {
+					xdoc = DashboardOmeMetadata.readXmlDocument(tmpFile);
+                } catch (Exception ex) {
+                    StringBuilder sb = new StringBuilder("Exception reading uploaded file ")
+                    									.append(realUploadFilename)
+                    									.append("\n")
+                    									.append(ex.getMessage());
+                	throw new IllegalStateException(sb.toString(), ex);
+                }
+                    Element root = xdoc.getRootElement();
+                    String name = root.getName().toLowerCase();
+                    switch (name) {
+                    	case "x_tags":
+                            xtype = X_TYPE_CDIAC;
+                            break;
+                    	case "oads_metadata":
+                    		xtype = X_TYPE_OAP;
+                            break;
+                    	default:
+                    		xtype = name;
+                            break;
+                    }
+                    if ( ! ( xtype.equals(X_TYPE_CDIAC) || xtype.equals(X_TYPE_OAP))) {
+                    	throw new IllegalStateException("Unknown XML document type: " + xtype);
+                    }
 
                 // Save the metadata document for this cruise
+                // XXX TODO: Don't save until validated (eg EXPOCODE) ?
                 if ( metadata == null ) {
                     metadata = metadataHandler.saveMetadataFileItem(id, username, uploadTimestamp,
                             uploadFilename, version, tmpFile);
@@ -260,8 +295,17 @@ public class MetadataUploadService extends CommonServiceBase {
                 // Update the metadata documents associated with this cruise
                 DashboardDataset dataset;
                 if ( isXml ) {
+                    DashboardOmeMetadata omedata;
                     try {
-                        dataset = processXmlMetadata(id, isOmeXml, metadata, metadataHandler, dataFileHandler, pdfGenerator);
+                        omedata = metadataHandler.getOmeFromFile(metadata);  // TODO: we should use xtype, but not today;
+                    } catch ( IllegalArgumentException ex ) {
+//                        throw new IllegalArgumentException("Invalid " + (isOmeXml ? "OME" : "SOCAT") + " metadata XML file: " + ex.getMessage());
+                        throw new IllegalStateException("Invalid metadata XML file: " + ex.getMessage());
+                    }
+                    try {
+                        boolean isOmeXml = omedata.getOmeMetadata() instanceof CdiacOmeMetadata;
+                        PdfGenerator pdfGenerator = configStore.getPdfGenerator(isOmeXml);
+                        dataset = processXmlMetadata(id, omedata, dataFileHandler, pdfGenerator);
                     } catch ( IllegalArgumentException ex ) {
                         // Problem with this PI_OME metadata - delete it
                         try {
@@ -271,7 +315,7 @@ public class MetadataUploadService extends CommonServiceBase {
                             // Ignore any problems deleting the invalid files
                         }
                         // And just throw the original exception again
-                        throw ex;
+                        throw new IllegalStateException(ex);
                     }
                 }
                 else {
@@ -331,8 +375,11 @@ public class MetadataUploadService extends CommonServiceBase {
                 }
 
             } catch (IllegalArgumentException iax) {
-            	logger.warn(iax);
+                iax.printStackTrace();
+                metadataItem.delete();
+            	logger.warn(iax); // XXX wtf?  Need to tell the users something went bad.
             } catch ( Exception ex ) {
+            	logger.warn(ex); // XXX wtf?  Need to tell the users something went bad.
                 metadataItem.delete();
                 sendErrMsg(response, ex.getMessage());
                 return;
@@ -375,12 +422,14 @@ public class MetadataUploadService extends CommonServiceBase {
      * @throws IllegalArgumentException
      *         if the OME metadata is invalid, or if there is a problem generating the PDF from the OME metadata
      */
-    public static DashboardDataset processXmlMetadata(String id, boolean isOmeXml, DashboardMetadata metadata,
-            MetadataFileHandler metadataHandler, DataFileHandler dataFileHandler,
-            PdfGenerator pdfGenerator) throws IllegalArgumentException {
+//    public static DashboardDataset processXmlMetadata(String id, boolean isOmeXml, DashboardMetadata metadata, 
+//    		MetadataFileHandler metadataHandler, 
+    public static DashboardDataset processXmlMetadata(String id, DashboardOmeMetadata omedata,
+            DataFileHandler dataFileHandler, PdfGenerator pdfGenerator) 
+        throws IllegalArgumentException {
 
         // Make sure the contents are valid OME XML
-        DashboardOmeMetadata omedata;
+//        DashboardOmeMetadata omedata;
         // This is taken care of in the "getOmeFromFile()" method
 //        Class<? extends OmeMetadataInterface> mdClass = null;
 //        if ( isOmeXml ) {
@@ -389,11 +438,13 @@ public class MetadataUploadService extends CommonServiceBase {
 //            mdClass = OadsOmeMetadata.class;
 //        }
 //            omedata = new DashboardOmeMetadata(mdClass, metadata, mdataFile);
+        /* moved up
         try {
             omedata = metadataHandler.getOmeFromFile(metadata);
         } catch ( IllegalArgumentException ex ) {
             throw new IllegalArgumentException("Invalid " + (isOmeXml ? "OME" : "SOCAT") + " metadata XML file: " + ex.getMessage());
         }
+        */
         // Generate the PDF from this PI_OME.xml file; this adds the PDF file as a "supplemental document"
         try {
             pdfGenerator.createPdf(id);

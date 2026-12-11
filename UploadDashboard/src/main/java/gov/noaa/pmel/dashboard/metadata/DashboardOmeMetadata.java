@@ -9,6 +9,7 @@ import gov.noaa.pmel.dashboard.shared.DashboardMetadata;
 import gov.noaa.pmel.dashboard.shared.DatasetQCStatus;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.Reader;
@@ -455,27 +456,55 @@ public class DashboardOmeMetadata extends DashboardMetadata {
         return getMetadataClass(new FileReader(mdataFile));
     }
     
+    public static Document readXmlDocument(File fromFile) throws FileNotFoundException {
+        Document mdataDoc = null ;
+        Reader reader = new FileReader(fromFile);
+        try {
+        	mdataDoc = readXmlDocument(reader);
+//        } catch (Exception ex) {
+//            throw new IllegalStateException(ex.getMessage(), ex);
+        } finally {
+        	try {
+        		reader.close();
+            } catch (IOException iox) {
+                System.out.println("IOException on close() ignored:"+ iox.getMessage());
+        	}
+        }
+        return mdataDoc;
+    }
+    public static Document readXmlDocument(Reader xmlReader) {
+        try {
+            Document mdataDoc = (new SAXBuilder()).build(xmlReader);
+            return mdataDoc;
+        } catch (Exception ex) {
+        	throw new IllegalStateException(ex.getMessage());
+        }
+    }
     public static Class<? extends OmeMetadataInterface> getMetadataClass(Reader xmlReader) {
         Class<? extends OmeMetadataInterface> mdataClass = null;
         Document mdataDoc;
         try {
-            mdataDoc = (new SAXBuilder()).build(xmlReader);
+            mdataDoc = readXmlDocument(xmlReader);
             Element root = mdataDoc.getRootElement();
             String name = root.getName().toLowerCase();
-            switch (name) {
-                case "x_tags":
-                    mdataClass = CdiacOmeMetadata.class;
-                    break;
-                case "oads_metadata":
-                    mdataClass = OadsOmeMetadata.class;
-                    break;
-                default:
-                    throw new IllegalStateException("Unknown metadata type: " + name);
-            }
+            mdataClass = getMetadataClass(name);
         } catch ( Exception ex ) {
             throw new IllegalArgumentException(ex);
         }
         return mdataClass;
     }
-
+    public static Class<? extends OmeMetadataInterface> getMetadataClass(String xmlType) {
+        Class<? extends OmeMetadataInterface> mdataClass = null;
+        switch (xmlType) {
+            case "x_tags":
+                mdataClass = CdiacOmeMetadata.class;
+                break;
+            case "oads_metadata":
+                mdataClass = OadsOmeMetadata.class;
+                break;
+            default:
+                throw new IllegalStateException("Unknown metadata type: " + xmlType);
+        }
+        return mdataClass;
+    }
 }
