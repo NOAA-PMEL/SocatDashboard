@@ -68,13 +68,21 @@ public class CalibrationGas implements Cloneable, Serializable {
                 conc = NumericString.guess(strVal, GAS_CONCENTRATION_UNIT);
             } catch (Exception ex) {
                 ex.printStackTrace();
-                conc = new NumericString(null, strVal);
+                conc = null;
             }
             setConcentration(conc);// new NumericString(strVal, GAS_CONCENTRATION_UNIT));
         }
         strVal = (accStr != null) ? accStr.trim() : "";
-        if ( !strVal.isEmpty() )
-            setAccuracy(NumericString.guess(strVal, GAS_CONCENTRATION_UNIT));
+        if ( !strVal.isEmpty() ) {
+            NumericString accu;
+            try {
+                accu = NumericString.guess(strVal, GAS_CONCENTRATION_UNIT);
+			} catch (Exception e) {
+				e.printStackTrace();
+				accu = null;
+			}
+            setAccuracy(accu);
+        }
     }
 
     /**
